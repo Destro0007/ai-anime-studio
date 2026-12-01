@@ -2,419 +2,364 @@
 <html lang="en"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#07111f">
-<meta name="screen-orientation" content="portrait">
+<meta name="theme-color" content="#0a0a1a">
 <link rel="manifest" href="manifest.webmanifest">
-<title>AI Anime Studio</title>
+<title>AI Anime Studio 🎌</title>
 <style>
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;padding:0;background:#020617;color:#fff;font-family:system-ui,-apple-system,sans-serif;min-height:100vh;overflow-x:hidden}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;margin:0;padding:0}
+html,body{background:#0a0a1a;color:#fff;font-family:system-ui,-apple-system,sans-serif;min-height:100vh;overflow-x:hidden}
 
-/* ── LOCK PORTRAIT ── */
+/* portrait lock */
 @media(orientation:landscape){
-  body::before{
-    content:'Rotate to Portrait Mode';
-    position:fixed;inset:0;background:#020617;z-index:9999;
-    display:flex;align-items:center;justify-content:center;
-    font-size:22px;font-weight:800;color:#fbbf24;letter-spacing:.02em;
-  }
-  body>*{display:none!important}
-  body::before{display:flex!important}
+  body::before{content:'📱 Rotate your phone upright!';position:fixed;inset:0;background:#0a0a1a;z-index:9999;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:800;color:#fbbf24}
+  body>*{display:none!important}body::before{display:flex!important}
 }
 
-/* ── TOP BAR ── */
-.topbar{
+/* ── LOGO HEADER ── */
+.header{
+  background:linear-gradient(135deg,#1a0a3a 0%,#0a1a4a 100%);
+  padding:16px 16px 12px;
+  text-align:center;
+  border-bottom:2px solid #7c3aed40;
   position:sticky;top:0;z-index:100;
-  background:#07111f;border-bottom:1px solid #ffffff15;
-  padding:12px 16px 10px;
-  display:flex;align-items:center;gap:10px;
 }
-.topbar .logo{font-size:11px;font-weight:800;color:#fbbf24;letter-spacing:.12em;line-height:1}
-.topbar .ver{font-size:10px;color:#475569}
-.topbar .menuBtn{margin-left:auto;background:#ffffff12;border:0;color:#fff;border-radius:10px;padding:7px 12px;font-size:12px;font-weight:700;cursor:pointer}
+.logoWrap{display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:4px}
+.logoIcon{
+  width:48px;height:48px;border-radius:14px;
+  background:linear-gradient(135deg,#7c3aed,#06b6d4);
+  display:flex;align-items:center;justify-content:center;
+  font-size:26px;
+  box-shadow:0 4px 20px #7c3aed66;
+  animation:logoPulse 3s ease-in-out infinite;
+}
+@keyframes logoPulse{0%,100%{box-shadow:0 4px 20px #7c3aed66}50%{box-shadow:0 4px 32px #06b6d4aa,0 0 0 4px #7c3aed22}}
+.logoText{text-align:left}
+.logoTitle{font-size:20px;font-weight:900;background:linear-gradient(90deg,#a78bfa,#06b6d4);-webkit-background-clip:text;-webkit-text-fill-color:transparent;letter-spacing:-.3px}
+.logoSub{font-size:10px;color:#64748b;letter-spacing:.1em;text-transform:uppercase}
+.settingsBtn{position:absolute;right:14px;top:50%;transform:translateY(-50%);background:#ffffff10;border:0;color:#94a3b8;border-radius:10px;padding:7px 10px;font-size:18px;cursor:pointer}
 
-/* ── FLASHING API KEY OVERLAY ── */
-#apiOverlay{
-  position:fixed;inset:0;z-index:500;
-  background:rgba(2,6,23,.97);
-  display:none;flex-direction:column;align-items:center;justify-content:center;
-  padding:24px;
-}
-#apiOverlay.show{display:flex}
-.apiBanner{
-  background:linear-gradient(135deg,#7c3aed,#2563eb);
-  border-radius:20px;padding:24px;width:100%;max-width:400px;
-  animation:flashBorder 1.2s ease-in-out infinite;
-}
-@keyframes flashBorder{
-  0%,100%{box-shadow:0 0 0 2px #fbbf24}
-  50%{box-shadow:0 0 0 4px #f59e0b,0 0 30px #f59e0b55}
-}
-.apiBanner h2{margin:0 0 6px;font-size:20px}
-.apiBanner p{font-size:12px;color:#c4b5fd;margin:0 0 16px;line-height:1.5}
-.apiInput{width:100%;background:#020617;color:#fff;border:1px solid #ffffff30;border-radius:12px;padding:12px;font-size:13px;font-family:ui-monospace,monospace;margin-bottom:10px}
-.apiBtns{display:flex;gap:8px}
-.apiBtns a{flex:1;text-align:center;background:#fbbf24;color:#020617;border-radius:12px;padding:10px;font-size:12px;font-weight:800;text-decoration:none}
-.apiBtns button{flex:1;background:#059669;border:0;color:#fff;border-radius:12px;padding:10px;font-size:13px;font-weight:800;cursor:pointer}
+/* ── MAIN SCROLL ── */
+.main{padding:16px 14px 100px;max-width:440px;margin:0 auto}
 
-/* ── MAIN FLOW ── */
-.flow{padding:16px 14px 80px;max-width:480px;margin:0 auto}
+/* ── BIG STEP CARDS ── */
+.stepCard{
+  background:#0f172a;border-radius:24px;padding:20px;margin-bottom:14px;
+  border:2px solid transparent;transition:border-color .3s,opacity .3s;
+}
+.stepCard.active{border-color:#7c3aed}
+.stepCard.done{border-color:#059669;opacity:.75}
+.stepCard.locked{opacity:.3;pointer-events:none}
 
-/* ── STEP CARDS ── */
-.step{
-  background:#0f172a;border:1px solid #ffffff12;border-radius:20px;
-  padding:18px 16px;margin-bottom:14px;
-  transition:border-color .3s;
+.stepBadge{
+  display:inline-flex;align-items:center;gap:6px;
+  background:#7c3aed22;border:1px solid #7c3aed55;border-radius:20px;
+  padding:4px 12px;font-size:11px;font-weight:800;color:#a78bfa;
+  margin-bottom:10px;
 }
-.step.active{border-color:#7c3aed;box-shadow:0 0 0 1px #7c3aed40}
-.step.done{border-color:#059669;opacity:.7}
-.step.locked{opacity:.35;pointer-events:none}
-.stepHead{display:flex;align-items:center;gap:10px;margin-bottom:12px}
-.stepNum{
-  width:32px;height:32px;border-radius:50%;
-  background:#7c3aed;display:flex;align-items:center;justify-content:center;
-  font-size:14px;font-weight:800;flex-shrink:0;
-}
-.step.done .stepNum{background:#059669}
-.stepTitle{font-size:15px;font-weight:800}
-.stepSub{font-size:11px;color:#64748b;margin-top:1px}
+.stepCard.done .stepBadge{background:#05966922;border-color:#05966955;color:#34d399}
+.stepTitle{font-size:18px;font-weight:900;margin-bottom:4px}
+.stepHint{font-size:12px;color:#64748b;margin-bottom:14px;line-height:1.5}
 
-/* ── INPUTS ── */
-textarea{
-  width:100%;background:#020617;color:#cbd5e1;
-  border:1px solid #ffffff20;border-radius:14px;
-  padding:14px;font-size:13px;line-height:1.5;
-  font-family:inherit;resize:none;
-}
-textarea:focus{outline:0;border-color:#7c3aed}
-input[type=text],input[type=password]{
+/* ── INPUTS — big and easy ── */
+.bigInput{
   width:100%;background:#020617;color:#fff;
-  border:1px solid #ffffff20;border-radius:12px;
-  padding:12px 14px;font-size:13px;font-family:inherit;
+  border:2px solid #ffffff15;border-radius:16px;
+  padding:14px 16px;font-size:15px;font-family:inherit;
+  margin-bottom:12px;
 }
-input:focus{outline:0;border-color:#7c3aed}
-select{
-  width:100%;background:#0b1220;color:#fff;
-  border:1px solid #ffffff20;border-radius:12px;
-  padding:11px 14px;font-size:13px;
+.bigInput:focus{outline:0;border-color:#7c3aed}
+.bigInput::placeholder{color:#334155}
+.bigTextarea{
+  width:100%;background:#020617;color:#fff;
+  border:2px solid #ffffff15;border-radius:16px;
+  padding:14px 16px;font-size:14px;font-family:inherit;
+  resize:none;line-height:1.6;
+  margin-bottom:12px;
 }
+.bigTextarea:focus{outline:0;border-color:#7c3aed}
+.bigTextarea::placeholder{color:#334155}
+.label{font-size:12px;font-weight:800;color:#475569;text-transform:uppercase;letter-spacing:.08em;margin-bottom:6px}
 
-/* ── BUTTONS ── */
-.btn{
-  width:100%;border:0;border-radius:14px;
-  padding:14px;font-size:14px;font-weight:800;
+/* ── BIG BUTTONS ── */
+.bigBtn{
+  width:100%;border:0;border-radius:18px;
+  padding:18px;font-size:16px;font-weight:900;
   cursor:pointer;color:#fff;
-  display:flex;align-items:center;justify-content:center;gap:8px;
-  transition:opacity .15s,transform .1s;
+  display:flex;align-items:center;justify-content:center;gap:10px;
+  transition:transform .12s,opacity .15s;
+  letter-spacing:-.2px;
 }
-.btn:active{transform:scale(.97);opacity:.85}
-.btn:disabled{opacity:.4;pointer-events:none}
-.btn-purple{background:linear-gradient(135deg,#7c3aed,#5b21b6)}
-.btn-green{background:linear-gradient(135deg,#059669,#047857)}
-.btn-blue{background:linear-gradient(135deg,#2563eb,#1d4ed8)}
-.btn-red{background:linear-gradient(135deg,#dc2626,#991b1b)}
-.btn-sm{padding:9px 14px;font-size:12px;border-radius:11px;width:auto}
+.bigBtn:active{transform:scale(.96);opacity:.85}
+.bigBtn:disabled{opacity:.35;pointer-events:none}
+.bigBtn-purple{background:linear-gradient(135deg,#7c3aed,#5b21b6);box-shadow:0 6px 24px #7c3aed44}
+.bigBtn-green{background:linear-gradient(135deg,#059669,#047857);box-shadow:0 6px 24px #05966944}
+.bigBtn-red{background:linear-gradient(135deg,#e11d48,#9f1239);box-shadow:0 6px 24px #e11d4844}
+.bigBtn-blue{background:linear-gradient(135deg,#2563eb,#1d4ed8)}
+.bigBtn-sm{padding:11px 16px;font-size:13px;border-radius:12px;width:auto}
 .row{display:flex;gap:8px}
-.row .btn{flex:1}
+.row .bigBtn{flex:1}
 
-/* ── LIVE PROGRESS SCREEN ── */
+/* ── GENRE PICKER ── */
+.genrePicker{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.genreChip{
+  border:2px solid #ffffff15;border-radius:20px;
+  padding:7px 14px;font-size:13px;font-weight:700;
+  cursor:pointer;background:#0f172a;color:#94a3b8;
+  transition:all .15s;
+}
+.genreChip.sel{border-color:#7c3aed;background:#7c3aed22;color:#a78bfa}
+
+/* ── PROGRESS SCREEN ── */
 #progressScreen{
-  position:fixed;inset:0;z-index:200;
+  position:fixed;inset:0;z-index:300;
   background:#020617;
-  display:none;flex-direction:column;
-  padding:24px 20px;
+  display:none;flex-direction:column;padding:24px 20px 20px;
 }
 #progressScreen.show{display:flex}
-.progHeader{
-  font-size:18px;font-weight:800;
-  margin-bottom:6px;color:#a78bfa;
-}
-.progSub{font-size:12px;color:#64748b;margin-bottom:20px}
-.progBar{height:6px;background:#ffffff10;border-radius:4px;overflow:hidden;margin-bottom:16px}
-.progFill{height:100%;background:linear-gradient(90deg,#7c3aed,#06b6d4);border-radius:4px;width:0;transition:width .4s}
-.progLog{
-  flex:1;overflow-y:auto;
-  background:#0f172a;border-radius:14px;padding:12px;
-  font-size:12px;font-family:ui-monospace,monospace;
-  color:#94a3b8;line-height:1.6;
-}
-.progLog .ok{color:#34d399}
-.progLog .err{color:#f87171}
-.progLog .info{color:#60a5fa}
-.progLog .cur{color:#fbbf24}
+.progTitle{font-size:20px;font-weight:900;color:#a78bfa;margin-bottom:4px}
+.progSub{font-size:12px;color:#475569;margin-bottom:16px}
+.progBarWrap{height:8px;background:#ffffff08;border-radius:6px;overflow:hidden;margin-bottom:16px}
+.progBarFill{height:100%;background:linear-gradient(90deg,#7c3aed,#06b6d4);border-radius:6px;width:0%;transition:width .5s ease}
+.progCanvas{width:100%;border-radius:16px;background:#0f172a;aspect-ratio:16/9;margin-bottom:14px;display:block}
+.progLog{flex:1;overflow-y:auto;background:#0f172a;border-radius:14px;padding:12px;font-size:12px;font-family:ui-monospace,monospace;color:#64748b;line-height:1.7}
+.logOk{color:#34d399}.logErr{color:#f87171}.logInfo{color:#60a5fa}.logCur{color:#fbbf24}
 
-/* ── CANVAS PREVIEW ── */
-.canvasWrap{
-  width:100%;aspect-ratio:16/9;
-  background:#000;border-radius:14px;overflow:hidden;
-  margin-bottom:12px;position:relative;
+/* ── API KEY OVERLAY ── */
+#keyOverlay{
+  position:fixed;inset:0;z-index:600;
+  background:rgba(2,6,23,.96);
+  display:none;align-items:center;justify-content:center;padding:20px;
 }
-.canvasWrap canvas{width:100%;height:100%;display:block}
+#keyOverlay.show{display:flex}
+.keyCard{
+  background:linear-gradient(135deg,#1a0a3a,#0a1a4a);
+  border:2px solid #7c3aed;border-radius:28px;
+  padding:28px 24px;width:100%;max-width:400px;
+  animation:flashCard 1.4s ease-in-out infinite;
+  text-align:center;
+}
+@keyframes flashCard{
+  0%,100%{box-shadow:0 0 0 2px #7c3aed44,0 20px 60px #7c3aed22}
+  50%{box-shadow:0 0 0 5px #fbbf2444,0 20px 60px #fbbf2422}
+}
+.keyIcon{font-size:48px;margin-bottom:10px}
+.keyTitle{font-size:22px;font-weight:900;margin-bottom:6px}
+.keyMsg{font-size:13px;color:#94a3b8;margin-bottom:18px;line-height:1.5}
+.keyInput{
+  width:100%;background:#020617;color:#fff;
+  border:2px solid #7c3aed55;border-radius:14px;
+  padding:14px;font-size:14px;font-family:ui-monospace,monospace;
+  margin-bottom:14px;text-align:center;letter-spacing:.5px;
+}
+.keyInput:focus{outline:0;border-color:#7c3aed}
 
-/* ── SCENE CARDS ── */
-.sceneCard{
-  background:#0b1220;border:1px solid #ffffff10;border-radius:14px;
-  padding:12px;margin-bottom:10px;
-}
-.sceneCard h4{margin:0 0 4px;font-size:13px;color:#a78bfa}
-.sceneCard p{margin:0;font-size:11px;color:#94a3b8;line-height:1.5}
-.sceneCard .diaLine{
-  font-size:11px;color:#e2e8f0;padding:4px 0;
-  border-bottom:1px solid #ffffff08;
-}
-.sceneCard .diaLine b{color:#fbbf24}
-
-/* ── RESULT SECTION ── */
-.resultCard{
-  background:#0f172a;border:1px solid #059669;border-radius:20px;
-  padding:16px;margin-bottom:14px;
-}
-.epTitle{font-size:20px;font-weight:800;margin:0 0 4px}
-.epMeta{font-size:11px;color:#64748b;margin-bottom:12px}
-.thumb{width:100%;border-radius:12px;display:block;margin-bottom:12px}
-
-/* ── LIBRARY LIST ── */
-.libItem{
-  display:flex;align-items:center;gap:10px;
-  padding:10px;background:#0b1220;border-radius:12px;margin-bottom:8px;
-  border:1px solid #ffffff08;
-}
-.libThumb{width:60px;height:34px;border-radius:8px;object-fit:cover;background:#1e293b;flex-shrink:0}
-.libInfo{flex:1;min-width:0}
-.libInfo .t{font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.libInfo .s{font-size:10px;color:#64748b}
-
-/* ── DRAWER MENU ── */
-#drawer{
-  position:fixed;top:0;right:0;bottom:0;width:260px;z-index:400;
-  background:#07111f;border-left:1px solid #ffffff12;
-  transform:translateX(100%);transition:transform .25s;
-  overflow-y:auto;padding:20px 16px;
-}
-#drawer.open{transform:translateX(0)}
-#drawerBg{
-  position:fixed;inset:0;z-index:399;background:rgba(0,0,0,.5);
-  display:none;
-}
-#drawerBg.open{display:block}
-.drawerItem{
-  display:flex;align-items:center;gap:10px;
-  padding:12px 10px;border-radius:12px;
-  font-size:13px;font-weight:700;cursor:pointer;
-  margin-bottom:4px;border:0;background:0;color:#fff;width:100%;text-align:left;
-}
-.drawerItem:hover{background:#ffffff08}
-.drawerItem .ico{font-size:18px;width:28px;text-align:center}
-.drawerSep{height:1px;background:#ffffff10;margin:10px 0}
-.drawerLabel{font-size:10px;color:#475569;padding:0 10px 6px;letter-spacing:.08em;text-transform:uppercase}
-
-/* ── STORY BIBLE SECTIONS ── */
-.bibleSection{
-  margin-bottom:14px;
-  background:#ffffff05;border-radius:12px;padding:12px;
-}
-.bibleSection h4{margin:0 0 6px;font-size:12px;color:#a78bfa;font-weight:800}
-.bibleSection p{margin:0;font-size:11px;color:#cbd5e1;line-height:1.6}
-
-/* ── TOAST ── */
-#toast{
-  position:fixed;bottom:90px;left:50%;transform:translateX(-50%);
-  background:#1e293b;color:#fff;border-radius:12px;
-  padding:10px 18px;font-size:13px;font-weight:700;
-  z-index:999;opacity:0;transition:opacity .2s;white-space:nowrap;
-  border:1px solid #ffffff20;
-}
-#toast.show{opacity:1}
+/* ── RESULT CARD ── */
+.resultCard{background:#0f172a;border:2px solid #059669;border-radius:24px;padding:20px;margin-bottom:14px}
+.epTitle{font-size:22px;font-weight:900;margin-bottom:4px}
+.epMeta{font-size:11px;color:#475569;margin-bottom:14px}
+.epThumb{width:100%;border-radius:14px;display:block;margin-bottom:14px}
+.cliffBox{background:#7c3aed15;border:1px solid #7c3aed40;border-radius:12px;padding:12px;font-size:12px;color:#c4b5fd;margin-bottom:14px;line-height:1.5}
+.sceneCard{background:#020617;border-radius:14px;padding:12px;margin-bottom:8px}
+.sceneTitle{font-size:12px;font-weight:800;color:#a78bfa;margin-bottom:6px}
+.sceneLine{font-size:12px;color:#cbd5e1;padding:3px 0;border-bottom:1px solid #ffffff08;line-height:1.5}
+.sceneLine b{color:#fbbf24}
 
 /* ── BOTTOM NAV ── */
 .bottomNav{
-  position:fixed;bottom:0;left:0;right:0;z-index:100;
-  background:#07111f;border-top:1px solid #ffffff12;
-  display:flex;padding:8px 4px 12px;
-  padding-bottom:max(12px, env(safe-area-inset-bottom));
+  position:fixed;bottom:0;left:0;right:0;z-index:200;
+  background:#07111f;border-top:2px solid #ffffff10;
+  display:flex;padding:8px 0;
+  padding-bottom:max(8px,env(safe-area-inset-bottom));
 }
 .navBtn{
-  flex:1;display:flex;flex-direction:column;align-items:center;
-  gap:3px;border:0;background:0;color:#475569;cursor:pointer;
-  font-size:9px;font-weight:700;letter-spacing:.04em;padding:4px 0;
+  flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;
+  border:0;background:0;color:#334155;cursor:pointer;
+  font-size:9px;font-weight:800;letter-spacing:.05em;padding:4px 0;
+  transition:color .2s;
 }
-.navBtn .ico{font-size:20px;line-height:1}
+.navBtn .ico{font-size:22px;line-height:1}
 .navBtn.active{color:#a78bfa}
 
-/* ── PAGES ── */
-.page{display:none}
-.page.active{display:block}
-
-/* ── MISC ── */
-.chip{
-  display:inline-block;padding:3px 10px;border-radius:20px;
-  font-size:10px;font-weight:700;background:#ffffff10;color:#94a3b8;
-  margin:2px;
+/* ── TOAST ── */
+#toast{
+  position:fixed;bottom:88px;left:50%;transform:translateX(-50%) translateY(10px);
+  background:#1e293b;color:#fff;border-radius:14px;
+  padding:11px 20px;font-size:13px;font-weight:800;
+  z-index:999;opacity:0;transition:opacity .2s,transform .2s;
+  border:1px solid #ffffff20;white-space:nowrap;
 }
-.chip.mood-action{background:#dc262622;color:#fca5a5}
-.chip.mood-dramatic{background:#7c3aed22;color:#c4b5fd}
-.chip.mood-peaceful{background:#05966922;color:#6ee7b7}
-.chip.mood-tense{background:#b4530922;color:#fcd34d}
-.hdr{font-size:11px;font-weight:800;color:#475569;letter-spacing:.08em;text-transform:uppercase;margin-bottom:8px}
-.card{background:#0f172a;border:1px solid #ffffff12;border-radius:16px;padding:14px;margin-bottom:10px}
-.small{font-size:11px;color:#64748b;line-height:1.5}
-.mt8{margin-top:8px}.mt12{margin-top:12px}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* ── PAGES ── */
+.page{display:none}.page.active{display:block}
+
+/* ── SERIES INFO DISPLAY ── */
+.seriesInfo{background:#020617;border-radius:16px;padding:14px;margin-bottom:12px}
+.seriesName{font-size:18px;font-weight:900;margin-bottom:4px}
+.seriesDetail{font-size:12px;color:#64748b;margin-bottom:8px}
+.charList{font-size:12px;color:#cbd5e1;line-height:1.8}
+
+/* ── DRAWER ── */
+#drawer{
+  position:fixed;top:0;right:-280px;bottom:0;width:280px;z-index:500;
+  background:#07111f;border-left:1px solid #ffffff12;
+  transition:right .25s;overflow-y:auto;padding:20px 16px;
+}
+#drawer.open{right:0}
+#drawerBg{position:fixed;inset:0;z-index:499;background:rgba(0,0,0,.55);display:none}
+#drawerBg.open{display:block}
+.drawerHead{font-size:16px;font-weight:900;margin-bottom:16px}
+.drawerSection{font-size:10px;font-weight:800;color:#334155;text-transform:uppercase;letter-spacing:.1em;margin:14px 0 8px}
+.drawerBtn{display:flex;align-items:center;gap:10px;padding:11px 10px;border-radius:12px;font-size:13px;font-weight:700;cursor:pointer;border:0;background:0;color:#cbd5e1;width:100%;text-align:left}
+.drawerBtn:hover{background:#ffffff08}
+.keyStatus{font-size:12px;padding:8px 12px;border-radius:10px;margin-bottom:10px;font-weight:700}
+.keyStatus.ok{background:#05966920;color:#34d399}.keyStatus.no{background:#dc262620;color:#f87171}
+
+/* ── LIBRARY ── */
+.libItem{display:flex;align-items:center;gap:12px;padding:12px;background:#0f172a;border-radius:16px;margin-bottom:8px;cursor:pointer;border:1px solid #ffffff08}
+.libThumb{width:64px;height:36px;border-radius:8px;background:#1e293b;flex-shrink:0;object-fit:cover}
+.libTitle{font-size:13px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.libMeta{font-size:11px;color:#475569}
 </style>
 </head><body>
 
-<!-- ══ TOP BAR ══ -->
-<header class="topbar">
-  <div>
-    <div class="logo">AI ANIME STUDIO</div>
-    <div class="ver">V5.66 · Portrait Flow</div>
+<!-- LOGO HEADER -->
+<header class="header">
+  <div class="logoWrap">
+    <div class="logoIcon">🎌</div>
+    <div class="logoText">
+      <div class="logoTitle">AI Anime Studio</div>
+      <div class="logoSub">Make your own anime ✨</div>
+    </div>
   </div>
-  <button class="menuBtn" onclick="openDrawer()">☰ More</button>
+  <button class="settingsBtn" onclick="openDrawer()">⚙️</button>
 </header>
 
-<!-- ══ FLASHING API KEY OVERLAY ══ -->
-<div id="apiOverlay">
-  <div class="apiBanner">
-    <h2>⚡ AI Key Needed</h2>
-    <p id="apiOverlayMsg">To generate anime, you need a free Gemini API key. Get one in 30 seconds — no credit card needed.</p>
-    <input type="password" class="apiInput" id="apiKeyInput" placeholder="Paste your Gemini API key here (AQ.Ab8R... or AIza...)">
-    <div class="apiBtns">
-      <a href="https://aistudio.google.com/app/apikey" target="_blank">🔑 Get Free Key</a>
-      <button onclick="saveApiKey()">✓ Save & Continue</button>
+<!-- API KEY OVERLAY -->
+<div id="keyOverlay">
+  <div class="keyCard">
+    <div class="keyIcon">🔑</div>
+    <div class="keyTitle">Magic Key Needed!</div>
+    <div class="keyMsg" id="keyMsg">To make anime, you need a free magic key from Google. It takes only 30 seconds and is totally free! 🎉</div>
+    <input class="keyInput" type="password" id="keyInput" placeholder="Paste your key here...">
+    <div class="row" style="gap:10px">
+      <a href="https://aistudio.google.com/app/apikey" target="_blank" style="flex:1;text-align:center;background:#fbbf24;color:#020617;border-radius:14px;padding:14px;font-size:13px;font-weight:900;text-decoration:none;display:block">🔑 Get Free Key</a>
+      <button onclick="saveKey()" style="flex:1;background:linear-gradient(135deg,#059669,#047857);border:0;color:#fff;border-radius:14px;padding:14px;font-size:13px;font-weight:900;cursor:pointer">✅ Save &amp; Go!</button>
     </div>
   </div>
 </div>
 
-<!-- ══ LIVE PROGRESS SCREEN ══ -->
+<!-- PROGRESS SCREEN -->
 <div id="progressScreen">
-  <div class="progHeader" id="progHeader">🎌 Generating Episode...</div>
-  <div class="progSub" id="progSub">This takes about 30–60 seconds</div>
-  <div class="progBar"><div class="progFill" id="progFill"></div></div>
-  <div class="canvasWrap" id="progCanvasWrap">
-    <canvas id="progCanvas" width="640" height="360"></canvas>
-  </div>
+  <div class="progTitle" id="progTitle">🎌 Making your anime...</div>
+  <div class="progSub" id="progSub">This takes about 30 seconds ⏳</div>
+  <div class="progBarWrap"><div class="progBarFill" id="progBarFill"></div></div>
+  <canvas class="progCanvas" id="progCanvas" width="640" height="360"></canvas>
   <div class="progLog" id="progLog"></div>
 </div>
 
-<!-- ══ TOAST ══ -->
+<!-- TOAST -->
 <div id="toast"></div>
 
-<!-- ══ DRAWER ══ -->
+<!-- DRAWER -->
 <div id="drawerBg" onclick="closeDrawer()"></div>
 <div id="drawer">
-  <div style="font-size:16px;font-weight:800;margin-bottom:16px">⚙ Settings & Tools</div>
-  <div class="drawerLabel">AI Key</div>
-  <div style="font-size:11px;color:#64748b;margin-bottom:8px" id="keyStatus">Checking...</div>
-  <input type="password" id="drawerKeyInput" placeholder="Gemini key (AQ.Ab8R... or AIza...)" style="width:100%;background:#020617;color:#fff;border:1px solid #ffffff20;border-radius:10px;padding:10px;font-size:12px;margin-bottom:8px">
-  <button class="btn btn-purple" style="font-size:12px;padding:10px" onclick="saveApiKeyDrawer()">Save Key</button>
-  <div class="drawerSep"></div>
-  <div class="drawerLabel">Quick Actions</div>
-  <button class="drawerItem" onclick="closeDrawer();showPage('library')"><span class="ico">📚</span>Episode Library</button>
-  <button class="drawerItem" onclick="closeDrawer();showPage('bible')"><span class="ico">📖</span>Story Bible</button>
-  <button class="drawerItem" onclick="closeDrawer();showPage('cast')"><span class="ico">🎭</span>Voice Cast</button>
-  <button class="drawerItem" onclick="clearAllData()"><span class="ico">🗑</span>Clear All Data</button>
-  <div class="drawerSep"></div>
-  <div class="drawerLabel">About</div>
-  <div style="font-size:11px;color:#475569;padding:0 10px">AI Anime Studio V5.66<br>100% free · no microphone · no paid APIs required</div>
+  <div class="drawerHead">⚙️ Settings</div>
+  <div id="drawerKeyStatus" class="keyStatus no">❌ No magic key yet</div>
+  <div class="drawerSection">Your Magic Key</div>
+  <input type="password" id="drawerKeyInput" placeholder="Paste Gemini key here..." style="width:100%;background:#020617;color:#fff;border:2px solid #ffffff15;border-radius:12px;padding:11px;font-size:12px;font-family:ui-monospace,monospace;margin-bottom:8px">
+  <button onclick="saveKeyDrawer()" class="bigBtn bigBtn-purple" style="margin-bottom:16px;padding:12px;font-size:13px">💾 Save Key</button>
+  <div class="drawerSection">Tools</div>
+  <button class="drawerBtn" onclick="closeDrawer();showPage('library')">📚 My Episodes</button>
+  <button class="drawerBtn" onclick="clearAll()">🗑️ Clear All Data</button>
+  <div style="margin-top:20px;font-size:11px;color:#1e293b">AI Anime Studio V5.67 — Free forever</div>
 </div>
 
-<!-- ══ PAGES ══ -->
-<main class="flow">
+<!-- PAGES -->
+<main class="main">
 
-<!-- ════ PAGE: STUDIO (main flow) ════ -->
+<!-- ══ STUDIO PAGE ══ -->
 <div class="page active" id="page-studio">
 
-  <!-- STEP 1: Series Setup / AI Key -->
-  <div class="step active" id="step1">
-    <div class="stepHead">
-      <div class="stepNum">1</div>
-      <div>
-        <div class="stepTitle">Your Anime Series</div>
-        <div class="stepSub">Set up once — remembered forever</div>
+  <!-- STEP 1: SERIES -->
+  <div class="stepCard active" id="step1">
+    <div class="stepBadge">⭐ Step 1</div>
+    <div class="stepTitle">What's your anime about? 🌟</div>
+    <div class="stepHint">Give your show a name, pick a type, and add your characters!</div>
+
+    <div id="seriesForm">
+      <div class="label">📺 Show Name</div>
+      <input class="bigInput" type="text" id="inTitle" placeholder="e.g. Dragon Academy">
+
+      <div class="label">🎭 Type of Story</div>
+      <div class="genrePicker" id="genrePicker">
+        <div class="genreChip sel" onclick="pickGenre(this,'action fantasy')">⚔️ Action</div>
+        <div class="genreChip" onclick="pickGenre(this,'friendship adventure')">🌈 Adventure</div>
+        <div class="genreChip" onclick="pickGenre(this,'magic school')">🪄 Magic</div>
+        <div class="genreChip" onclick="pickGenre(this,'sci-fi robots')">🤖 Sci-Fi</div>
+        <div class="genreChip" onclick="pickGenre(this,'comedy slice of life')">😂 Comedy</div>
+        <div class="genreChip" onclick="pickGenre(this,'mystery detective')">🔍 Mystery</div>
       </div>
+
+      <div class="label">🌍 Where does it happen?</div>
+      <input class="bigInput" type="text" id="inSetting" placeholder="e.g. Magic school in the clouds">
+
+      <div class="label">👥 Characters (one per line)</div>
+      <textarea class="bigTextarea" id="inChars" rows="4" placeholder="Ryu, brave hero with fire powers&#10;Luna, clever girl who controls ice&#10;Shadow, mysterious villain"></textarea>
+
+      <button class="bigBtn bigBtn-purple" onclick="startSeries()">✅ Save My Anime! →</button>
     </div>
 
-    <div id="seriesSetupForm">
-      <div class="hdr" style="margin-bottom:6px">Series title</div>
-      <input type="text" id="inSeriesTitle" placeholder="e.g. Shadow Realm Chronicles" style="margin-bottom:10px">
-      <div class="hdr" style="margin-bottom:6px">Genre &amp; Style</div>
-      <input type="text" id="inGenre" placeholder="e.g. action fantasy, shonen" style="margin-bottom:10px">
-      <div class="hdr" style="margin-bottom:6px">World / Setting</div>
-      <input type="text" id="inSetting" placeholder="e.g. feudal Japan with magic" style="margin-bottom:10px">
-      <div class="hdr" style="margin-bottom:6px">Main characters (one per line)</div>
-      <textarea id="inCharacters" style="min-height:90px" placeholder="Ryu, young samurai with a mysterious past, hero&#10;Sakura, village healer who can see spirits, ally&#10;Lord Kage, ruthless warlord seeking immortality, villain"></textarea>
-      <button class="btn btn-purple mt12" onclick="initSeries()">✓ Start My Series →</button>
-    </div>
-
-    <div id="seriesInfo" style="display:none">
-      <div id="seriesInfoContent"></div>
-      <button class="btn btn-sm" style="background:#ffffff10;margin-top:10px;width:auto" onclick="resetSeries()">✏ Change Series</button>
+    <div id="seriesDisplay" style="display:none">
+      <div class="seriesInfo">
+        <div class="seriesName" id="displayTitle"></div>
+        <div class="seriesDetail" id="displayDetail"></div>
+        <div class="charList" id="displayChars"></div>
+      </div>
+      <button class="bigBtn bigBtn-sm" style="background:#ffffff15;color:#cbd5e1" onclick="editSeries()">✏️ Change</button>
     </div>
   </div>
 
-  <!-- STEP 2: Episode hint -->
-  <div class="step locked" id="step2">
-    <div class="stepHead">
-      <div class="stepNum">2</div>
-      <div>
-        <div class="stepTitle">What happens in this episode?</div>
-        <div class="stepSub">Or leave blank to auto-continue the story</div>
-      </div>
-    </div>
-    <textarea id="inEpHint" style="min-height:80px" placeholder="e.g. Ryu discovers the truth about his father and must fight his former mentor"></textarea>
-    <button class="btn btn-red mt12" id="genEpBtn" onclick="startGenerate()">🎌 Generate Episode</button>
+  <!-- STEP 2: GENERATE -->
+  <div class="stepCard locked" id="step2">
+    <div class="stepBadge">🎬 Step 2</div>
+    <div class="stepTitle">Make an episode! 🎉</div>
+    <div class="stepHint">Tell the AI what should happen, or leave it empty and let AI decide!</div>
+
+    <div class="label">💭 What happens? (optional)</div>
+    <textarea class="bigTextarea" id="inHint" rows="3" placeholder="e.g. Ryu finds a dragon egg and must protect it from Shadow's army!"></textarea>
+
+    <button class="bigBtn bigBtn-red" id="genBtn" onclick="generate()">
+      🎌 Make My Anime Episode!
+    </button>
   </div>
 
-  <!-- STEP 3: Result -->
-  <div class="step locked" id="step3">
-    <div class="stepHead">
-      <div class="stepNum">3</div>
-      <div>
-        <div class="stepTitle">Your Episode</div>
-        <div class="stepSub">Watch · Download · Share</div>
-      </div>
-    </div>
-    <div id="epResultArea"></div>
+  <!-- STEP 3: RESULT -->
+  <div class="stepCard locked" id="step3">
+    <div class="stepBadge">🌟 Your Episode!</div>
+    <div class="stepTitle">Watch &amp; Share 🎊</div>
+    <div id="resultArea"></div>
   </div>
 
-</div><!-- /page-studio -->
+</div><!-- /studio -->
 
-<!-- ════ PAGE: LIBRARY ════ -->
+<!-- ══ LIBRARY PAGE ══ -->
 <div class="page" id="page-library">
-  <div class="hdr" style="margin-top:4px;margin-bottom:12px">📚 Episode Library</div>
-  <div id="libraryContent"><div class="small" style="text-align:center;padding:30px 0">No episodes yet — generate your first!</div></div>
-</div>
-
-<!-- ════ PAGE: BIBLE ════ -->
-<div class="page" id="page-bible">
-  <div class="hdr" style="margin-top:4px;margin-bottom:12px">📖 Story Bible</div>
-  <div id="bibleContent">
-    <div class="card">
-      <div style="font-size:13px;font-weight:700;margin-bottom:8px">Generate your world lore</div>
-      <div class="small" style="margin-bottom:12px">AI writes 7 lore sections: world rules, power system, factions, ancient history, timeline, glossary and themes.</div>
-      <textarea id="inBiblePremise" style="min-height:80px" placeholder="A young mage discovers she was born without magic — but can steal it from others with a touch..."></textarea>
-      <button class="btn btn-blue mt12" onclick="generateBible()">📖 Generate Story Bible</button>
-      <div id="bibleProgressMsg" class="small mt8" style="display:none"></div>
-    </div>
+  <div style="font-size:18px;font-weight:900;margin-bottom:14px">📚 My Episodes</div>
+  <div id="libraryContent">
+    <div style="text-align:center;padding:40px 0;color:#334155;font-size:14px">No episodes yet!<br>Go make your first one 🎌</div>
   </div>
 </div>
 
-<!-- ════ PAGE: CAST ════ -->
-<div class="page" id="page-cast">
-  <div class="hdr" style="margin-top:4px;margin-bottom:12px">🎭 Voice Cast</div>
-  <div id="castContent"><div class="small" style="text-align:center;padding:30px 0">Generate an episode first to build your cast.</div></div>
-</div>
+</main>
 
-</main><!-- /flow -->
-
-<!-- ══ BOTTOM NAV ══ -->
+<!-- BOTTOM NAV -->
 <nav class="bottomNav">
-  <button class="navBtn active" id="nav-studio" onclick="showPage('studio')"><span class="ico">🎌</span>Studio</button>
-  <button class="navBtn" id="nav-library" onclick="showPage('library')"><span class="ico">📚</span>Library</button>
-  <button class="navBtn" id="nav-bible" onclick="showPage('bible')"><span class="ico">📖</span>Bible</button>
-  <button class="navBtn" id="nav-cast" onclick="showPage('cast')"><span class="ico">🎭</span>Cast</button>
+  <button class="navBtn active" id="nav-studio" onclick="showPage('studio')"><span class="ico">🎌</span>STUDIO</button>
+  <button class="navBtn" id="nav-library" onclick="showPage('library')"><span class="ico">📚</span>LIBRARY</button>
 </nav>
 
-<!-- ══ SCRIPTS ══ -->
+<!-- SCRIPTS -->
 <script src="ai-providers.js"></script>
 <script src="series-memory.js"></script>
 <script src="episode-engine.js"></script>
@@ -438,37 +383,39 @@ select{
 <script src="thumbnail-gen.js"></script>
 <script src="social-poster.js"></script>
 <script src="voice-director.js"></script>
+
 <script>
 'use strict';
 
-// ── GLOBAL STATE ──────────────────────────────────────────────────────────────
-let _series      = null;   // {title, genre, setting, characters}
-let _lastResult  = null;   // last generated episode
-let _epNumber    = 1;
-let _apiPending  = null;   // callback to call after API key saved
+// ── STATE ─────────────────────────────────────────────────────────────────
+const SK  = 'aias_series_v1';
+const EK  = 'aias_epnum_v1';
+const CFG = 'aias_ai_cfg';
+let _series  = null;
+let _epNum   = 1;
+let _result  = null;
+let _keyPend = null;
+let _genre   = 'action fantasy';
+let _animReq = null;
 
-const SERIES_KEY = 'aias_series_v1';
-const EP_NUM_KEY = 'aias_epnum_v1';
-
-// ── TOAST ─────────────────────────────────────────────────────────────────────
+// ── TOAST ─────────────────────────────────────────────────────────────────
 function toast(msg, ms) {
   const t = document.getElementById('toast');
   t.textContent = msg;
   t.classList.add('show');
-  setTimeout(() => t.classList.remove('show'), ms || 2200);
+  setTimeout(() => t.classList.remove('show'), ms || 2500);
 }
 
-// ── PAGE NAVIGATION ───────────────────────────────────────────────────────────
+// ── PAGES ─────────────────────────────────────────────────────────────────
 function showPage(name) {
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('.navBtn').forEach(b => b.classList.remove('active'));
   document.getElementById('page-' + name)?.classList.add('active');
   document.getElementById('nav-' + name)?.classList.add('active');
   if (name === 'library') refreshLibrary();
-  if (name === 'cast')    refreshCast();
 }
 
-// ── DRAWER ────────────────────────────────────────────────────────────────────
+// ── DRAWER ────────────────────────────────────────────────────────────────
 function openDrawer() {
   document.getElementById('drawer').classList.add('open');
   document.getElementById('drawerBg').classList.add('open');
@@ -479,148 +426,135 @@ function closeDrawer() {
   document.getElementById('drawerBg').classList.remove('open');
 }
 
-// ── API KEY MANAGEMENT ────────────────────────────────────────────────────────
-function getApiKey() {
-  try { return JSON.parse(localStorage.getItem('aias_ai_cfg')||'{}').gemini_key || ''; }
+// ── API KEY ───────────────────────────────────────────────────────────────
+function getKey() {
+  try { return JSON.parse(localStorage.getItem(CFG)||'{}').gemini_key || ''; }
   catch { return ''; }
 }
-
-function saveApiKey() {
-  const key = document.getElementById('apiKeyInput').value.trim();
-  if (!key) { toast('⚠️ Paste your key first'); return; }
-  _saveKey(key);
-  document.getElementById('apiOverlay').classList.remove('show');
-  toast('✅ AI Key saved!');
-  if (_apiPending) { const cb = _apiPending; _apiPending = null; cb(); }
+function storeKey(k) {
+  if (window.StudioAI) { StudioAI.saveKeys({ gemini_key: k }); return; }
+  try {
+    const cfg = JSON.parse(localStorage.getItem(CFG)||'{}');
+    cfg.gemini_key = k;
+    localStorage.setItem(CFG, JSON.stringify(cfg));
+  } catch {}
 }
-
-function saveApiKeyDrawer() {
-  const key = document.getElementById('drawerKeyInput').value.trim();
-  if (!key) { toast('⚠️ Enter your key first'); return; }
-  _saveKey(key);
+function saveKey() {
+  const k = document.getElementById('keyInput').value.trim();
+  if (!k) { toast('⚠️ Paste your key first!'); return; }
+  storeKey(k);
+  document.getElementById('keyOverlay').classList.remove('show');
+  updateKeyStatus();
+  toast('✅ Magic key saved! 🎉');
+  if (_keyPend) { const cb = _keyPend; _keyPend = null; cb(); }
+}
+function saveKeyDrawer() {
+  const k = document.getElementById('drawerKeyInput').value.trim();
+  if (!k) { toast('⚠️ Paste your key first!'); return; }
+  storeKey(k);
   closeDrawer();
+  updateKeyStatus();
   toast('✅ Key saved!');
 }
-
-function _saveKey(key) {
-  if (window.StudioAI) StudioAI.saveKeys({ gemini_key: key });
-  else {
-    try {
-      const cfg = JSON.parse(localStorage.getItem('aias_ai_cfg')||'{}');
-      cfg.gemini_key = key;
-      localStorage.setItem('aias_ai_cfg', JSON.stringify(cfg));
-    } catch {}
-  }
-  updateKeyStatus();
-}
-
 function updateKeyStatus() {
-  const el = document.getElementById('keyStatus');
-  if (!el) return;
-  const key = getApiKey();
-  el.textContent = key ? '✅ Gemini key saved (' + key.slice(0,8) + '...)' : '❌ No key — tap below to add';
-  el.style.color = key ? '#34d399' : '#f87171';
+  const k   = getKey();
+  const el  = document.getElementById('drawerKeyStatus');
   const inp = document.getElementById('drawerKeyInput');
-  if (inp && key) inp.value = key;
+  if (k) {
+    el.textContent = '✅ Key saved! (' + k.slice(0,8) + '...)';
+    el.className = 'keyStatus ok';
+    if (inp) inp.value = k;
+  } else {
+    el.textContent = '❌ No magic key yet';
+    el.className = 'keyStatus no';
+  }
+}
+function needKey(cb, msg) {
+  const k = getKey();
+  if (k) { cb(); return; }
+  _keyPend = cb;
+  if (msg) document.getElementById('keyMsg').textContent = msg;
+  document.getElementById('keyInput').value = '';
+  document.getElementById('keyOverlay').classList.add('show');
 }
 
-function requireApiKey(onHaveKey, msg) {
-  const key = getApiKey();
-  if (key) { onHaveKey(); return; }
-  _apiPending = onHaveKey;
-  document.getElementById('apiOverlayMsg').textContent =
-    msg || 'You need a free Gemini API key to generate anime. Get one in 30 seconds at aistudio.google.com — no credit card needed.';
-  document.getElementById('apiKeyInput').value = '';
-  document.getElementById('apiOverlay').classList.add('show');
+// ── GENRE PICKER ──────────────────────────────────────────────────────────
+function pickGenre(el, g) {
+  document.querySelectorAll('.genreChip').forEach(c => c.classList.remove('sel'));
+  el.classList.add('sel');
+  _genre = g;
 }
 
-// ── SERIES SETUP ──────────────────────────────────────────────────────────────
-function loadSeries() {
-  try { _series = JSON.parse(localStorage.getItem(SERIES_KEY)); }
-  catch { _series = null; }
-  try { _epNumber = parseInt(localStorage.getItem(EP_NUM_KEY)||'1'); } catch {}
-  if (_series) showSeriesInfo();
-}
-
-function initSeries() {
-  const title = document.getElementById('inSeriesTitle').value.trim();
-  const genre = document.getElementById('inGenre').value.trim();
+// ── SERIES ────────────────────────────────────────────────────────────────
+function startSeries() {
+  const title   = document.getElementById('inTitle').value.trim();
   const setting = document.getElementById('inSetting').value.trim();
-  const chars = document.getElementById('inCharacters').value.trim();
-  if (!title) { toast('⚠️ Enter a series title'); return; }
-  _series = { title, genre, setting, characters: chars };
-  localStorage.setItem(SERIES_KEY, JSON.stringify(_series));
+  const chars   = document.getElementById('inChars').value.trim();
+  if (!title) { toast('⚠️ Give your show a name! 📺'); return; }
 
-  // Push to SeriesMemory if available
+  _series = { title, genre: _genre, setting, characters: chars };
+  localStorage.setItem(SK, JSON.stringify(_series));
+
+  // Push to SeriesMemory
   try {
-    if (window.SeriesMemory) {
-      if (typeof SeriesMemory.set === 'function') {
-        SeriesMemory.set('seriesTitle', title);
-        SeriesMemory.set('genre', genre);
-        SeriesMemory.set('setting', setting);
-      }
-      if (typeof SeriesMemory.addCharacter === 'function') {
-        chars.split('\n').filter(Boolean).forEach(line => {
-          const [name, ...rest] = line.split(',');
-          if (name) SeriesMemory.addCharacter({ name: name.trim(), description: rest.join(',').trim() });
-        });
-      }
+    if (window.SeriesMemory && typeof SeriesMemory.init === 'function') {
+      const charObjs = chars.split('\n').filter(Boolean).map(line => {
+        const [name, ...rest] = line.split(',');
+        return { name: name.trim(), description: rest.join(',').trim() };
+      });
+      SeriesMemory.init(title, _genre, setting || 'fantasy world', charObjs);
     }
-  } catch(e) { console.warn('SeriesMemory init error (non-fatal):', e.message); }
-  showSeriesInfo();
-  toast('✅ Series saved!');
+  } catch(e) { console.warn('SeriesMemory init:', e.message); }
+
+  showSeriesDisplay();
+  toast('🎉 Awesome! Your show is saved!');
 }
 
-function showSeriesInfo() {
-  document.getElementById('seriesSetupForm').style.display = 'none';
-  document.getElementById('seriesInfo').style.display = 'block';
-  document.getElementById('seriesInfoContent').innerHTML = `
-    <div style="font-size:16px;font-weight:800;margin-bottom:4px">${_series.title}</div>
-    <div style="font-size:11px;color:#94a3b8;margin-bottom:8px">${[_series.genre,_series.setting].filter(Boolean).join(' · ')}</div>
-    ${_series.characters ? `<div class="hdr">Characters</div>
-    <div style="font-size:11px;color:#cbd5e1;line-height:1.6">${_series.characters.replace(/\n/g,'<br>')}</div>` : ''}
-  `;
-  document.getElementById('step1').classList.remove('active');
-  document.getElementById('step1').classList.add('done');
-  document.getElementById('step2').classList.remove('locked');
-  document.getElementById('step2').classList.add('active');
+function showSeriesDisplay() {
+  document.getElementById('seriesForm').style.display    = 'none';
+  document.getElementById('seriesDisplay').style.display = 'block';
+  document.getElementById('displayTitle').textContent  = '📺 ' + _series.title;
+  document.getElementById('displayDetail').textContent = (_series.genre || '') + (_series.setting ? '  •  🌍 ' + _series.setting : '');
+  document.getElementById('displayChars').innerHTML    = _series.characters
+    ? _series.characters.split('\n').filter(Boolean).map(l => '👤 ' + l).join('<br>')
+    : '(no characters added)';
+  // unlock step 2
+  document.getElementById('step1').className = 'stepCard done';
+  document.getElementById('step2').className = 'stepCard active';
 }
 
-function resetSeries() {
-  _series = null;
-  localStorage.removeItem(SERIES_KEY);
-  document.getElementById('seriesSetupForm').style.display = 'block';
-  document.getElementById('seriesInfo').style.display = 'none';
-  document.getElementById('step1').classList.remove('done');
-  document.getElementById('step1').classList.add('active');
-  document.getElementById('step2').classList.add('locked');
-  document.getElementById('step2').classList.remove('active');
+function editSeries() {
+  document.getElementById('seriesForm').style.display    = 'block';
+  document.getElementById('seriesDisplay').style.display = 'none';
+  document.getElementById('step1').className = 'stepCard active';
+  document.getElementById('step2').className = 'stepCard locked';
 }
 
-// ── PROGRESS SCREEN ───────────────────────────────────────────────────────────
-let _progCanvas = null;
-let _progCtx    = null;
-let _progAnim   = null;
-
-function showProgress(title, sub) {
-  document.getElementById('progHeader').textContent = title || '🎌 Generating...';
-  document.getElementById('progSub').textContent    = sub || 'This takes about 30–60 seconds';
-  document.getElementById('progFill').style.width   = '0%';
-  document.getElementById('progLog').innerHTML      = '';
-  document.getElementById('progressScreen').classList.add('show');
-  _startProgAnim();
+function loadSeries() {
+  try { _series = JSON.parse(localStorage.getItem(SK)); } catch { _series = null; }
+  try { _epNum  = parseInt(localStorage.getItem(EK)||'1'); } catch {}
+  if (_series) {
+    // Restore form values
+    document.getElementById('inTitle').value   = _series.title   || '';
+    document.getElementById('inSetting').value = _series.setting || '';
+    document.getElementById('inChars').value   = _series.characters || '';
+    _genre = _series.genre || 'action fantasy';
+    // Mark correct genre chip
+    document.querySelectorAll('.genreChip').forEach(c => {
+      if (c.onclick && c.getAttribute('onclick') && c.getAttribute('onclick').includes(_genre.split(' ')[0])) {
+        document.querySelectorAll('.genreChip').forEach(x => x.classList.remove('sel'));
+        c.classList.add('sel');
+      }
+    });
+    showSeriesDisplay();
+  }
 }
 
-function hideProgress() {
-  document.getElementById('progressScreen').classList.remove('show');
-  _stopProgAnim();
-}
-
+// ── PROGRESS HELPERS ──────────────────────────────────────────────────────
 function setProgress(pct, msg) {
-  document.getElementById('progFill').style.width = (pct||0) + '%';
-  if (msg) addLog(msg, pct >= 100 ? 'ok' : 'cur');
+  document.getElementById('progBarFill').style.width = (pct||0) + '%';
+  if (msg) addLog(msg, pct >= 100 ? 'logOk' : 'logCur');
 }
-
 function addLog(msg, cls) {
   const log = document.getElementById('progLog');
   const d   = document.createElement('div');
@@ -629,467 +563,311 @@ function addLog(msg, cls) {
   log.appendChild(d);
   log.scrollTop = log.scrollHeight;
 }
+function showProg(title, sub) {
+  document.getElementById('progTitle').textContent   = title || '🎌 Making your anime...';
+  document.getElementById('progSub').textContent     = sub   || 'About 30 seconds ⏳';
+  document.getElementById('progBarFill').style.width = '0%';
+  document.getElementById('progLog').innerHTML       = '';
+  document.getElementById('progressScreen').classList.add('show');
+  startAnim();
+}
+function hideProg() {
+  document.getElementById('progressScreen').classList.remove('show');
+  stopAnim();
+}
 
-// Animated canvas during generation (simple rotating particles)
-function _startProgAnim() {
-  const canvas = document.getElementById('progCanvas');
-  const ctx    = canvas.getContext('2d');
-  _progCanvas  = canvas; _progCtx = ctx;
-  let t = 0;
+// Canvas animation
+function startAnim() {
+  const cv  = document.getElementById('progCanvas');
+  const ctx = cv.getContext('2d');
   const W = 640, H = 360;
-  const stars = Array.from({length:60},()=>({
+  let t = 0;
+  const stars = Array.from({length:50}, () => ({
     x: Math.random()*W, y: Math.random()*H,
-    r: Math.random()*2+.5, spd: Math.random()*.5+.3
+    r: Math.random()*1.5+.5, s: Math.random()*.6+.3
   }));
-  const chars = [{x:160,y:220,dir:1,expr:'happy'},{x:480,y:230,dir:-1,expr:'tense'}];
-
+  const chars = [
+    {x:160, col:'#7c3aed'}, {x:480, col:'#e11d48'}
+  ];
   function frame() {
-    _progAnim = requestAnimationFrame(frame);
+    _animReq = requestAnimationFrame(frame);
     t++;
     ctx.fillStyle = '#020617';
     ctx.fillRect(0,0,W,H);
-
-    // Stars / particles
-    ctx.fillStyle = '#a78bfa44';
+    // Stars
+    ctx.fillStyle = '#a78bfa55';
     stars.forEach(s => {
-      s.y -= s.spd;
-      if (s.y < 0) { s.y = H; s.x = Math.random()*W; }
-      ctx.beginPath(); ctx.arc(s.x,s.y,s.r,0,Math.PI*2); ctx.fill();
+      s.y -= s.s; if (s.y < 0) { s.y = H; s.x = Math.random()*W; }
+      ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI*2); ctx.fill();
     });
-
-    // Ground
-    const gr = ctx.createLinearGradient(0,H*.7,0,H);
+    // Ground glow
+    const gr = ctx.createLinearGradient(0, H*.65, 0, H);
     gr.addColorStop(0,'transparent'); gr.addColorStop(1,'#0f172a');
-    ctx.fillStyle = gr; ctx.fillRect(0,H*.7,W,H*.3);
-
-    // Simple anime characters
-    chars.forEach((c,i) => {
-      const walk = Math.sin(t*.12 + i*Math.PI)*6;
-      const col  = i===0?'#7c3aed':'#dc2626';
-      ctx.save(); ctx.translate(c.x + Math.sin(t*.05+i)*8, c.y);
-
+    ctx.fillStyle = gr; ctx.fillRect(0, H*.65, W, H*.35);
+    // Characters walking
+    chars.forEach((c, i) => {
+      const bobY = Math.sin(t*.15 + i*Math.PI)*5;
+      ctx.save(); ctx.translate(c.x + Math.sin(t*.06+i)*10, 230 + bobY);
       // Body
-      ctx.fillStyle = col+'cc';
-      ctx.beginPath(); ctx.roundRect(-12,-45,24,38,4); ctx.fill();
+      ctx.fillStyle = c.col + 'cc';
+      ctx.beginPath(); ctx.roundRect(-13,-50,26,40,5); ctx.fill();
       // Head
       ctx.fillStyle = '#fde68a';
-      ctx.beginPath(); ctx.arc(0,-58,16,0,Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(0,-68,18,0,Math.PI*2); ctx.fill();
       // Spiky hair
-      ctx.fillStyle = col;
-      for(let h=-2;h<=2;h++){
+      ctx.fillStyle = c.col;
+      for (let h=-2;h<=2;h++) {
         ctx.beginPath();
-        ctx.moveTo(h*5-5,-68);ctx.lineTo(h*5,-84);ctx.lineTo(h*5+5,-68);
+        ctx.moveTo(h*5-5,-80); ctx.lineTo(h*5,-96); ctx.lineTo(h*5+5,-80);
         ctx.fill();
       }
       // Eyes
       ctx.fillStyle='#1e293b';
-      ctx.beginPath();ctx.ellipse(-5,-56,3,4,0,0,Math.PI*2);ctx.fill();
-      ctx.beginPath();ctx.ellipse(5,-56,3,4,0,0,Math.PI*2);ctx.fill();
+      ctx.beginPath(); ctx.ellipse(-6,-66,3.5,4.5,0,0,Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(6,-66,3.5,4.5,0,0,Math.PI*2); ctx.fill();
+      // Mouth (smile)
+      ctx.strokeStyle='#92400e'; ctx.lineWidth=1.5;
+      ctx.beginPath(); ctx.arc(0,-62,5, .2, Math.PI-.2); ctx.stroke();
       // Legs
-      ctx.fillStyle=col+'99';
-      const l=walk;
-      ctx.fillRect(-10,-7,8,30+l);
-      ctx.fillRect(2,-7,8,30-l);
+      const legSwing = Math.sin(t*.18+i)*12;
+      ctx.fillStyle = c.col+'88';
+      ctx.fillRect(-11,-10, 9, 32+legSwing);
+      ctx.fillRect(2,  -10, 9, 32-legSwing);
       ctx.restore();
     });
-
     // Loading text
-    const dots = '.'.repeat((Math.floor(t/15)%4));
-    ctx.fillStyle='#a78bfa';
-    ctx.font='bold 14px system-ui';
-    ctx.textAlign='center';
-    ctx.fillText('Generating your episode' + dots, W/2, H-18);
+    ctx.fillStyle = '#a78bfa';
+    ctx.font = 'bold 15px system-ui';
+    ctx.textAlign = 'center';
+    ctx.fillText('Creating your anime' + '.'.repeat((Math.floor(t/12)%4)), W/2, H-16);
   }
   frame();
 }
-
-function _stopProgAnim() {
-  if (_progAnim) { cancelAnimationFrame(_progAnim); _progAnim = null; }
+function stopAnim() {
+  if (_animReq) { cancelAnimationFrame(_animReq); _animReq = null; }
 }
 
-// ── GENERATE EPISODE ─────────────────────────────────────────────────────────
-async function startGenerate() {
-  if (!_series) { toast('⚠️ Set up your series first'); return; }
+// ── GENERATE ──────────────────────────────────────────────────────────────
+async function generate() {
+  if (!_series) { toast('⚠️ Set up your show first! ☝️'); return; }
 
-  requireApiKey(async () => {
-    const hint  = document.getElementById('inEpHint').value.trim();
-    const epNum = _epNumber;
-
-    // Lock button
-    const btn = document.getElementById('genEpBtn');
+  needKey(async () => {
+    const hint = document.getElementById('inHint').value.trim();
+    const btn  = document.getElementById('genBtn');
     btn.disabled = true;
 
-    showProgress('🎌 Episode ' + epNum + ' — ' + (_series.title||''), 'Writing script, voices, music & visuals...');
-    setProgress(2, 'Starting episode engine...');
+    showProg('🎌 Episode ' + _epNum + ' — ' + _series.title, 'AI is writing your story... ✍️');
+    setProgress(2, '🚀 Starting up...');
 
     try {
-      // Build the story prompt
-      const bibleSummary = window.StoryBible ? StoryBible.getContext(600) : '';
-      const memSummary   = window.SeriesMemory ? (() => {
-        try {
-          const m = SeriesMemory;
-          return typeof m.exportAll==='function' ? m.exportAll()
-               : typeof m.getAll==='function' ? JSON.stringify(m.getAll())
-               : '';
-        } catch { return ''; }
-      })() : '';
-
-      setProgress(8, 'Composing episode prompt...');
-
-      const fullPrompt = [
-        `Series: "${_series.title}"`,
-        _series.genre   ? `Genre: ${_series.genre}` : '',
-        _series.setting ? `Setting: ${_series.setting}` : '',
-        _series.characters ? `Characters:\n${_series.characters}` : '',
-        bibleSummary ? `\nWorld Lore:\n${bibleSummary}` : '',
-        memSummary   ? `\nPrevious events:\n${memSummary.slice(0,600)}` : '',
-        `\nEpisode ${epNum}${hint ? ': ' + hint : ' — continue the story naturally, raise stakes, develop characters'}`,
-        '\nWrite a 5-scene anime episode with vivid action, strong dialogue, and an emotional hook. End with a cliffhanger.'
-      ].filter(Boolean).join('\n');
-
-      setProgress(15, 'Calling AI to write episode script...');
-
-      // Use EpisodeEngine if available, else direct AI call
       let result;
+
       if (window.EpisodeEngine && typeof EpisodeEngine.generateEpisode === 'function') {
+        // Use full engine
         result = await new Promise((resolve, reject) => {
           EpisodeEngine.generateEpisode({
             seriesTitle: _series.title,
             genre:       _series.genre,
             setting:     _series.setting,
             userHint:    hint,
-            characters:  _series.characters ? _series.characters.split('\n').filter(Boolean).map(l => {
-              const [name,...rest] = l.split(','); return { name: name.trim(), description: rest.join(',').trim() };
-            }) : []
+            characters:  (_series.characters || '').split('\n').filter(Boolean).map(l => {
+              const [name, ...rest] = l.split(',');
+              return { name: name.trim(), description: rest.join(',').trim() };
+            })
           }, {
-            onLog:      msg => addLog(msg, 'info'),
-            onProgress: (pct, msg) => setProgress(15 + Math.round(pct * 0.6), msg),
+            onLog:      msg => addLog(msg, 'logInfo'),
+            onProgress: (pct) => setProgress(10 + Math.round(pct * 0.85)),
             onDone:     ep  => resolve(ep),
-            onError:    err => reject(new Error(err))
+            onError:    err => reject(new Error(typeof err === 'string' ? err : JSON.stringify(err)))
           });
         });
+
       } else {
-        // Fallback: direct AI call via StudioAI
-        setProgress(15, 'Calling AI to write episode script...');
-        const raw = await StudioAI.generateScript(fullPrompt, msg => addLog(msg,'info'));
-        result = raw?.data || raw;
-        setProgress(70, 'Script complete!');
+        // Fallback: direct AI call
+        setProgress(10, '📝 Writing script...');
+        if (!window.StudioAI) throw new Error('AI engine not loaded — please restart the app');
+        const prompt = `Write a short anime episode for "${_series.title}" (${_series.genre||'action'} in ${_series.setting||'fantasy world'}).
+${hint ? 'This episode: ' + hint : 'Continue the story with exciting action.'}
+Characters: ${_series.characters || 'hero and villain'}
+Return ONLY valid JSON: {"title":"title","oneLineSummary":"summary","cliffhanger":"ending hook","scenes":[{"id":"scene_1","setting":"place","mood":"tense","characters":["Name"],"dialogue":[{"character":"Name","line":"text"}],"action":"what happens"}]}
+Write 3 scenes.`;
+        const { text, provider } = await StudioAI.generateText(prompt, msg => addLog(msg,'logInfo'));
+        const clean = text.replace(/```json\s*/gi,'').replace(/```\s*/g,'').trim();
+        const start = clean.indexOf('{'), end = clean.lastIndexOf('}');
+        const data  = JSON.parse(clean.slice(start, end+1));
+        result = { ...data, episodeNumber: _epNum, seriesMemory: null };
+        setProgress(80, '✅ Script done!');
       }
 
-      setProgress(78, 'Applying series memory...');
-      if (window.SeriesMemory && result) {
-        try { SeriesMemory.applyEpisodeResult(result, epNum); } catch {}
+      setProgress(90, '💾 Saving...');
+      _result = { ...result, seriesTitle: _series.title, episodeNumber: result.episodeNumber || _epNum };
+      window._lastEpisodeResult = _result;
+      _epNum = (_result.episodeNumber || _epNum) + 1;
+      localStorage.setItem(EK, String(_epNum));
+
+      // Save to library
+      if (window.EpisodeLibrary && typeof EpisodeLibrary.save === 'function') {
+        try { EpisodeLibrary.save(_result, '', ''); } catch {}
       }
 
-      setProgress(84, 'Generating thumbnail...');
-      let thumbUrl = '';
-      if (window.ThumbnailGen && result) {
-        try { thumbUrl = ThumbnailGen.toDataURL({ ...result, seriesTitle: _series.title, episodeNumber: epNum }); } catch {}
-      }
+      setProgress(100, '🎉 Your episode is ready!');
+      await new Promise(r => setTimeout(r, 700));
 
-      setProgress(90, 'Auto-casting voices...');
-      if (window.VoiceDirector && result?.seriesMemory?.characters) {
-        try { await VoiceDirector.autoCast(result.seriesMemory.characters, ()=>{}); } catch {}
-      }
-
-      setProgress(95, 'Starting background music...');
-      if (window.MusicEngine && result?.scenes?.[0]?.mood) {
-        try { MusicEngine.crossfadeTo(result.scenes[0].mood, 4); } catch {}
-      }
-
-      setProgress(98, 'Saving to library...');
-      _lastResult = { ...result, seriesTitle: _series.title, episodeNumber: epNum };
-      window._lastEpisodeResult = _lastResult;
-      _epNumber++;
-      localStorage.setItem(EP_NUM_KEY, String(_epNumber));
-
-      if (window.EpisodeLibrary) {
-        try { EpisodeLibrary.save(_lastResult, '', ''); } catch {}
-      }
-
-      setProgress(100, '✅ Episode generated!');
-      await _sleep(600);
-
-      hideProgress();
-      showEpisodeResult(_lastResult, thumbUrl);
+      hideProg();
+      showResult(_result);
       btn.disabled = false;
 
-    } catch(e) {
-      addLog('❌ Error: ' + e.message, 'err');
-      setProgress(100, 'Failed — see error above');
+    } catch(err) {
+      addLog('❌ ' + (err.message || err), 'logErr');
+      setProgress(0, '');
       btn.disabled = false;
-      // If error is about API key, show overlay again
-      if (/key|api|401|403|unauthorized/i.test(e.message)) {
-        hideProgress();
-        requireApiKey(() => startGenerate(), 'Your API key may be invalid. Get a fresh one at aistudio.google.com');
+      // If key error — show key overlay again
+      if (/key|api|401|403|unauthorized|no_key/i.test(err.message || '')) {
+        await new Promise(r => setTimeout(r, 1500));
+        hideProg();
+        needKey(() => generate(), '⚠️ Your magic key didn\'t work. Try getting a new one from aistudio.google.com');
+      } else {
+        toast('❌ ' + (err.message || 'Something went wrong').slice(0, 80), 4000);
       }
     }
-  }, 'You need a free Gemini API key to generate anime episodes. It\'s free and takes 30 seconds to get.');
+  }, '🔑 You need a free magic key to make anime! Get it from Google in 30 seconds — it\'s free! 🎉');
 }
 
-function _sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
-
-// ── SHOW EPISODE RESULT ───────────────────────────────────────────────────────
-function showEpisodeResult(ep, thumbUrl) {
+// ── SHOW RESULT ───────────────────────────────────────────────────────────
+function showResult(ep) {
   if (!ep) return;
+  document.getElementById('step2').className = 'stepCard done';
+  document.getElementById('step3').className = 'stepCard active';
 
-  document.getElementById('step2').classList.remove('active');
-  document.getElementById('step2').classList.add('done');
-  document.getElementById('step3').classList.remove('locked');
-  document.getElementById('step3').classList.add('active');
+  let thumbUrl = '';
+  try {
+    if (window.ThumbnailGen) thumbUrl = ThumbnailGen.toDataURL({ ...ep, seriesTitle: ep.seriesTitle||_series?.title||'', episodeNumber: ep.episodeNumber||_epNum-1 });
+  } catch {}
 
   const scenes = (ep.scenes || []).map((s, i) => `
     <div class="sceneCard">
-      <h4>Scene ${i+1} — ${s.setting||s.location||'Unknown'} <span class="chip mood-${s.mood||'dramatic'}">${s.mood||'dramatic'}</span></h4>
-      <p style="margin-bottom:6px">${s.action||s.description||''}</p>
-      ${(s.dialogue||[]).map(d=>`<div class="diaLine"><b>${d.character||d.char||'?'}:</b> ${d.text||d.line||d.dialogue||''}</div>`).join('')}
-    </div>
-  `).join('');
+      <div class="sceneTitle">🎬 Scene ${i+1} — ${s.setting || ''}</div>
+      <div style="font-size:11px;color:#475569;margin-bottom:6px">${s.action || s.description || ''}</div>
+      ${(s.dialogue||s.audioLines||[]).map(d =>
+        `<div class="sceneLine"><b>${d.character||'?'}:</b> ${d.line||d.text||''}</div>`
+      ).join('')}
+    </div>`).join('');
 
-  const cliffhanger = ep.cliffhanger || ep.hook || '';
-
-  document.getElementById('epResultArea').innerHTML = `
+  document.getElementById('resultArea').innerHTML = `
+    ${thumbUrl ? `<img src="${thumbUrl}" class="epThumb" alt="thumbnail">` : ''}
     <div class="resultCard">
-      ${thumbUrl ? `<img src="${thumbUrl}" class="thumb" alt="Thumbnail">` : ''}
-      <div class="epTitle">${ep.title || 'Episode ' + (ep.episodeNumber||'')}</div>
+      <div class="epTitle">🎌 ${ep.title || ('Episode ' + (ep.episodeNumber||''))}</div>
       <div class="epMeta">${ep.seriesTitle||''} · Episode ${ep.episodeNumber||''}</div>
-      ${ep.summary ? `<div class="small" style="margin-bottom:12px">${ep.summary}</div>` : ''}
-      ${cliffhanger ? `<div style="background:#7c3aed22;border:1px solid #7c3aed44;border-radius:10px;padding:10px;font-size:12px;color:#c4b5fd;margin-bottom:12px">⚡ <b>Cliffhanger:</b> ${cliffhanger}</div>` : ''}
-
+      ${ep.summary || ep.oneLineSummary ? `<div style="font-size:13px;color:#94a3b8;margin-bottom:12px;line-height:1.6">${ep.summary||ep.oneLineSummary}</div>` : ''}
+      ${ep.cliffhanger ? `<div class="cliffBox">⚡ <b>Cliffhanger:</b> ${ep.cliffhanger}</div>` : ''}
       <div class="row" style="margin-bottom:10px">
-        <button class="btn btn-purple btn-sm" onclick="speakEpisode()">🔊 Play Voices</button>
-        <button class="btn btn-sm" style="background:#334155" onclick="stopVoices()">⏹ Stop</button>
+        <button class="bigBtn bigBtn-purple bigBtn-sm" onclick="speakEp()">🔊 Read Aloud</button>
+        <button class="bigBtn bigBtn-sm" style="background:#334155" onclick="stopSpeak()">⏹ Stop</button>
       </div>
-      <button class="btn btn-green" style="margin-bottom:8px" onclick="shareCaption()">📣 Copy Social Caption</button>
-      ${thumbUrl ? `<button class="btn btn-sm" style="background:#334155;width:100%;margin-bottom:8px" onclick="downloadThumb()">🖼 Download Thumbnail</button>` : ''}
-      <button class="btn btn-sm" style="background:#334155;width:100%;margin-bottom:12px" onclick="genNextEpisode()">➕ Generate Next Episode</button>
+      <button class="bigBtn bigBtn-green" style="margin-bottom:8px" onclick="shareEp()">📤 Share</button>
+      <button class="bigBtn bigBtn-blue" onclick="nextEp()">➕ Next Episode!</button>
     </div>
-
-    <div class="hdr">Scenes</div>
+    <div style="font-size:14px;font-weight:900;margin-bottom:10px">🎬 Scenes</div>
     ${scenes}
   `;
 
-  // Scroll to result
   setTimeout(() => document.getElementById('step3').scrollIntoView({behavior:'smooth', block:'start'}), 100);
-
-  // Live preview first scene
-  if (window.LivePreview && ep.scenes?.[0]) {
-    try { LivePreview.onSceneStart(ep.scenes[0], ep); } catch {}
-  }
 }
 
-// ── VOICE PLAYBACK ────────────────────────────────────────────────────────────
-function speakEpisode() {
-  if (!_lastResult?.scenes) { toast('No episode loaded'); return; }
-  if (!window.VoiceDirector) { toast('Voice module not loaded'); return; }
-  const scenes = _lastResult.scenes;
-  let si = 0;
-  const nextScene = () => {
-    if (si >= scenes.length) { toast('🎙 Playback complete'); return; }
-    try { VoiceDirector.speakScene(scenes[si++], null, nextScene); }
-    catch(e) { console.warn('speakScene error:', e); nextScene(); }
-  };
+// ── VOICE PLAYBACK ────────────────────────────────────────────────────────
+function speakEp() {
+  if (!_result?.scenes) { toast('No episode yet'); return; }
   speechSynthesis.cancel();
-  nextScene();
-  toast('🔊 Playing episode voices...');
+  const lines = _result.scenes.flatMap(s =>
+    (s.dialogue || s.audioLines || []).map(d => (d.character||'') + ' says: ' + (d.line||d.text||''))
+  );
+  let i = 0;
+  function next() {
+    if (i >= lines.length) { toast('🎙 Done!'); return; }
+    const u = new SpeechSynthesisUtterance(lines[i++]);
+    u.rate = 0.9; u.onend = next;
+    speechSynthesis.speak(u);
+  }
+  next();
+  toast('🔊 Reading your episode...');
 }
-function stopVoices() {
-  if (window.VoiceDirector) VoiceDirector.stopAll();
-  toast('⏹ Stopped');
-}
+function stopSpeak() { speechSynthesis.cancel(); toast('⏹ Stopped'); }
 
-function genNextEpisode() {
-  document.getElementById('inEpHint').value = '';
-  document.getElementById('step2').classList.remove('done');
-  document.getElementById('step2').classList.add('active');
-  document.getElementById('step3').classList.add('locked');
-  document.getElementById('step3').classList.remove('active');
+function nextEp() {
+  document.getElementById('inHint').value = '';
+  document.getElementById('step2').className = 'stepCard active';
+  document.getElementById('step3').className = 'stepCard locked';
+  document.getElementById('resultArea').innerHTML = '';
   document.getElementById('step2').scrollIntoView({behavior:'smooth'});
 }
 
-function shareCaption() {
-  if (!_lastResult) { toast('No episode yet'); return; }
-  if (window.SocialPoster) {
-    SocialPoster.copyCaption(_lastResult, '', 'twitter');
+function shareEp() {
+  if (!_result) { toast('No episode yet'); return; }
+  const text = `🎌 I made an anime episode with AI!\n"${_result.title}" — ${_result.seriesTitle}\n${_result.cliffhanger||''}\n#AIAnimeStudio #anime #AI`;
+  if (navigator.share) {
+    navigator.share({ title: _result.title, text }).catch(() => copyText(text));
   } else {
-    const text = `🎌 ${_lastResult.seriesTitle} — Ep ${_lastResult.episodeNumber}: "${_lastResult.title}"\n#AIAnimeStudio #anime`;
-    if (navigator.clipboard) navigator.clipboard.writeText(text).then(()=>toast('📋 Caption copied!'));
-    else { prompt('Copy caption:', text); }
+    copyText(text);
+    toast('📋 Caption copied!');
   }
 }
-
-function downloadThumb() {
-  if (!window.ThumbnailGen || !_lastResult) { toast('No thumbnail'); return; }
-  ThumbnailGen.download(_lastResult);
+function copyText(t) {
+  if (navigator.clipboard) navigator.clipboard.writeText(t).then(() => toast('📋 Copied!'));
+  else { try { document.execCommand('copy'); toast('📋 Copied!'); } catch {} }
 }
 
-// ── LIBRARY ───────────────────────────────────────────────────────────────────
+// ── LIBRARY ───────────────────────────────────────────────────────────────
 function refreshLibrary() {
-  const el = document.getElementById('libraryContent');
-  if (!window.EpisodeLibrary) return;
-  const eps = EpisodeLibrary.getAll ? EpisodeLibrary.getAll() : [];
-  if (!eps || eps.length === 0) {
-    el.innerHTML = '<div class="small" style="text-align:center;padding:30px 0">No episodes yet — go to Studio and generate your first!</div>';
+  const el  = document.getElementById('libraryContent');
+  if (!window.EpisodeLibrary || typeof EpisodeLibrary.getAll !== 'function') return;
+  const eps = EpisodeLibrary.getAll() || [];
+  if (!eps.length) {
+    el.innerHTML = '<div style="text-align:center;padding:40px 0;color:#334155;font-size:14px">No episodes yet!<br>Go make your first one 🎌</div>';
     return;
   }
   el.innerHTML = eps.slice().reverse().map((ep, i) => {
-    const thumb = window.ThumbnailGen ? ThumbnailGen.toDataURL(ep) : '';
-    return `<div class="libItem" onclick="loadLibraryEp(${eps.length-1-i})">
+    let thumb = '';
+    try { thumb = window.ThumbnailGen ? ThumbnailGen.toDataURL(ep) : ''; } catch {}
+    return `<div class="libItem" onclick="loadLibEp(${eps.length-1-i})">
       ${thumb ? `<img class="libThumb" src="${thumb}">` : '<div class="libThumb"></div>'}
-      <div class="libInfo">
-        <div class="t">${ep.title||'Episode '+(ep.episodeNumber||i+1)}</div>
-        <div class="s">${ep.seriesTitle||''} · Ep ${ep.episodeNumber||i+1}</div>
+      <div style="flex:1;min-width:0">
+        <div class="libTitle">🎌 ${ep.title||'Episode '+(ep.episodeNumber||i+1)}</div>
+        <div class="libMeta">${ep.seriesTitle||''} · Ep ${ep.episodeNumber||i+1}</div>
       </div>
-      <div style="font-size:18px;color:#475569">›</div>
+      <div style="font-size:20px;color:#334155">›</div>
     </div>`;
   }).join('');
 }
-
-function loadLibraryEp(idx) {
+function loadLibEp(idx) {
   const eps = window.EpisodeLibrary?.getAll?.() || [];
-  const ep  = eps[idx];
-  if (!ep) return;
-  _lastResult = ep;
-  window._lastEpisodeResult = ep;
+  const ep  = eps[idx]; if (!ep) return;
+  _result = ep; window._lastEpisodeResult = ep;
   showPage('studio');
-  const thumb = window.ThumbnailGen ? ThumbnailGen.toDataURL(ep) : '';
-  showEpisodeResult(ep, thumb);
+  showResult(ep);
+  document.getElementById('step3').scrollIntoView({behavior:'smooth'});
 }
 
-// ── STORY BIBLE ───────────────────────────────────────────────────────────────
-async function generateBible() {
-  requireApiKey(async () => {
-    const idea = document.getElementById('inBiblePremise')?.value?.trim();
-    if (!idea) { toast('⚠️ Enter your premise first'); return; }
-
-    const btn  = document.querySelector('[onclick="generateBible()"]');
-    const prog = document.getElementById('bibleProgressMsg');
-    if (btn)  { btn.disabled=true; btn.textContent='⏳ Generating...'; }
-    if (prog) { prog.style.display='block'; prog.textContent='Starting...'; }
-
-    try {
-      await StoryBible.generate(idea, (pct, msg) => {
-        if (prog) prog.textContent = `[${pct||0}%] ${msg}`;
-      });
-      refreshBible();
-      toast('📖 Story Bible complete!');
-    } catch(e) {
-      if (prog) prog.textContent = '❌ ' + e.message;
-      toast('❌ Bible failed: ' + e.message.slice(0,60));
-    } finally {
-      if (btn) { btn.disabled=false; btn.textContent='📖 Generate Story Bible'; }
-    }
-  }, 'A free Gemini key is needed to generate your Story Bible lore.');
+// ── MISC ──────────────────────────────────────────────────────────────────
+function clearAll() {
+  if (!confirm('Delete ALL your anime data? This cannot be undone! 😱')) return;
+  Object.keys(localStorage).filter(k => k.startsWith('aias_')).forEach(k => localStorage.removeItem(k));
+  _series = null; _result = null; _epNum = 1;
+  closeDrawer(); location.reload();
 }
 
-function refreshBible() {
-  const el  = document.getElementById('bibleContent');
-  const bible = window.StoryBible ? StoryBible.getBible() : null;
-  if (!bible) return;
-
-  const sections = [
-    {id:'world',icon:'🌍',title:'World & Setting'},
-    {id:'rules',icon:'⚡',title:'Rules of Power'},
-    {id:'factions',icon:'⚔',title:'Factions'},
-    {id:'lore',icon:'📜',title:'Ancient Lore'},
-    {id:'timeline',icon:'🗓',title:'Timeline'},
-    {id:'glossary',icon:'📖',title:'Glossary'},
-    {id:'themes',icon:'💡',title:'Core Themes'},
-  ].map(s => `
-    <div class="bibleSection">
-      <h4>${s.icon} ${s.title}</h4>
-      <p>${(bible.sections[s.id]||'').replace(/\n/g,'<br>')}</p>
-    </div>
-  `).join('');
-
-  el.innerHTML = `
-    <div style="display:flex;gap:8px;margin-bottom:12px">
-      <button class="btn btn-sm" style="background:#334155" onclick="StoryBible.downloadText();toast('⬇ Downloading...')">⬇ Export .txt</button>
-      <button class="btn btn-sm" style="background:#334155" onclick="StoryBible.clearBible();document.getElementById('bibleContent').innerHTML='<div class=card><textarea id=inBiblePremise style=min-height:80px placeholder=\"Enter new premise...\"></textarea><button class=btn style=background:#2563eb;margin-top:10px onclick=generateBible()>📖 Generate Bible</button></div>'">🔄 Redo</button>
-    </div>
-    <div class="card" style="font-size:11px;color:#64748b;margin-bottom:12px">"${bible.premise.slice(0,100)}…"</div>
-    ${sections}
-  `;
-}
-
-// ── VOICE CAST ────────────────────────────────────────────────────────────────
-function refreshCast() {
-  const el = document.getElementById('castContent');
-  if (!window.VoiceDirector) return;
-  const casts = typeof VoiceDirector.getAllCasts === 'function' ? VoiceDirector.getAllCasts() : {};
-  const names = Object.keys(casts);
-  if (names.length === 0) {
-    el.innerHTML = `
-      <div class="card">
-        <div class="small" style="margin-bottom:10px">Generate an episode first to auto-cast characters. Or tap below to cast manually.</div>
-        <button class="btn btn-purple" onclick="autoCastNow()">🤖 Auto-Cast Characters</button>
-      </div>`;
-    return;
-  }
-  el.innerHTML = `
-    <button class="btn btn-purple" style="margin-bottom:12px" onclick="autoCastNow()">🤖 Re-Cast All</button>
-    ${names.map(n => {
-      const c = casts[n];
-      return `<div class="card" style="display:flex;align-items:center;gap:10px">
-        <div style="flex:1">
-          <div style="font-weight:800;font-size:13px">${n}</div>
-          <div class="small">${c.profile||'hero'} · rate ${(c.rate||1).toFixed(2)} · pitch ${(c.pitch||1).toFixed(2)}</div>
-        </div>
-        <button class="btn btn-sm" style="background:#334155;width:auto" onclick="VoiceDirector.speakLine('${n}','My name is ${n}. I will not give up!',null,null)">🔊</button>
-      </div>`;
-    }).join('')}
-  `;
-}
-
-function autoCastNow() {
-  if (!_lastResult?.seriesMemory?.characters) {
-    toast('⚠️ Generate an episode first'); return;
-  }
-  toast('🤖 Auto-casting voices...');
-  VoiceDirector.autoCast(_lastResult.seriesMemory.characters, ()=>{}).then(() => {
-    refreshCast();
-    toast('✅ Cast complete!');
-  });
-}
-
-// ── MISC ──────────────────────────────────────────────────────────────────────
-function clearAllData() {
-  if (!confirm('Delete ALL data? This cannot be undone.')) return;
-  const keys = Object.keys(localStorage).filter(k => k.startsWith('aias_'));
-  keys.forEach(k => localStorage.removeItem(k));
-  _series = null; _lastResult = null; _epNumber = 1;
-  closeDrawer();
-  location.reload();
-}
-
-// ── BOOT ─────────────────────────────────────────────────────────────────────
-(function waitAll(tries) {
-  const needed = ['StudioAI','SeriesMemory','EpisodeEngine','VoiceCast','CameraDirector',
+// ── BOOT ─────────────────────────────────────────────────────────────────
+(function boot(tries) {
+  const need = ['StudioAI','SeriesMemory','EpisodeEngine','VoiceCast','CameraDirector',
     'CharacterArt','EpisodeExport','YouTubeUpload','LipSync','Transitions','SFXLibrary',
     'AutoSchedule','SeasonPlanner','EpisodeLibrary','EmotionParticles','MusicEngine',
     'CharacterWizard','ContinuityGuard','StoryBible','LivePreview','ThumbnailGen',
     'SocialPoster','VoiceDirector'];
-  if (needed.every(n => window[n])) {
-    // All loaded
+  if (need.every(n => window[n]) || tries <= 0) {
+    if (tries <= 0) console.warn('Some modules not loaded — running in lite mode');
     loadSeries();
     updateKeyStatus();
-    // Restore bible if exists
-    if (window.StoryBible && StoryBible.hasBible()) refreshBible();
-    // Check if key is missing and auto-show overlay after 1.5s
-    setTimeout(() => {
-      if (!getApiKey()) {
-        // Subtle flash — only if user is idle on step 2+
-        // Don't auto-show, let them tap Generate first
-      }
-    }, 1500);
-    return;
-  }
-  if (tries > 0) setTimeout(() => waitAll(tries - 1), 150);
-  else {
-    // Some modules failed but still boot what we have
-    loadSeries();
-    updateKeyStatus();
-    console.warn('Some modules failed to load — running in degraded mode');
+  } else {
+    setTimeout(() => boot(tries - 1), 150);
   }
 })(80);
 </script>
