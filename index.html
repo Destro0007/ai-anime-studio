@@ -13,11 +13,13 @@ html,body{margin:0;padding:0;background:#020617;color:#fff;font-family:system-ui
 /* ── LOCK PORTRAIT ── */
 @media(orientation:landscape){
   body::before{
-    content:'🔄 Rotate to Portrait';
+    content:'Rotate to Portrait Mode';
     position:fixed;inset:0;background:#020617;z-index:9999;
     display:flex;align-items:center;justify-content:center;
-    font-size:20px;font-weight:700;color:#fbbf24;
+    font-size:22px;font-weight:800;color:#fbbf24;letter-spacing:.02em;
   }
+  body>*{display:none!important}
+  body::before{display:flex!important}
 }
 
 /* ── TOP BAR ── */

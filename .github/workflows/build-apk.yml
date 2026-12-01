@@ -26,7 +26,14 @@ jobs:
           mkdir -p android/app/src/main/res/mipmap-hdpi
           mkdir -p android/gradle/wrapper
 
-          cp index.html studio.js rig.js rig-engine.js asset-pipeline.js \
+          cp index.html \
+             ai-providers.js series-memory.js episode-engine.js voice-cast.js \
+             camera-director.js character-art.js episode-export.js youtube-upload.js \
+             lip-sync.js transitions.js sfx-library.js auto-schedule.js \
+             season-planner.js episode-library.js emotion-particles.js music-engine.js \
+             character-wizard.js continuity-guard.js story-bible.js live-preview.js \
+             thumbnail-gen.js social-poster.js voice-director.js \
+             studio.js rig.js rig-engine.js asset-pipeline.js \
              service-worker.js manifest.webmanifest icon.svg \
              android/app/src/main/assets/
 
@@ -61,8 +68,8 @@ jobs:
                   applicationId "com.destro0007.aianime"
                   minSdk 21
                   targetSdk 34
-                  versionCode 536
-                  versionName "5.36"
+                  versionCode 566
+                  versionName "5.66"
               }
               buildTypes { debug { } }
               compileOptions {
@@ -110,7 +117,7 @@ jobs:
                   <activity
                       android:name=".MainActivity"
                       android:exported="true"
-                      android:screenOrientation="landscape"
+                      android:screenOrientation="portrait"
                       android:configChanges="orientation|screenSize|keyboardHidden">
                       <intent-filter>
                           <action android:name="android.intent.action.MAIN"/>
@@ -197,6 +204,6 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: AI-Anime-Studio-V5.36
+          name: AI-Anime-Studio-V5.66
           path: android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 30
