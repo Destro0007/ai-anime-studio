@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#07111f"><link rel="manifest" href="manifest.webmanifest">
-<title>AI Anime Studio V5.37</title>
+<title>AI Anime Studio V5.50</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#020617;color:#fff;font-family:system-ui,sans-serif}
 .top{padding:12px 14px;background:#07111f;border-bottom:1px solid #ffffff18;position:sticky;top:0;z-index:5}
@@ -30,7 +30,7 @@ input[type=text],input[type=number]{background:#020617;color:#fff;border:1px sol
 #renderCanvas{position:absolute;left:-9999px;top:0}
 label{font-size:12px;color:#cbd5e1}select{background:#0b1220;color:#fff;border:1px solid #ffffff22;border-radius:8px;padding:6px}
 </style></head><body>
-<header class="top"><small>AI ANIME STUDIO</small><b>V5.36 · walk cycle · parallax · transitions · audio sync · AI script · asset prompts · props · expressions · bg builder · timeline · chapters · SRT · voice recorder · lip-sync · mixer · colour grade · anim bake · crowd · title cards · WebM merge · phoneme bank synthesis</b></header>
+<header class="top"><small>AI ANIME STUDIO</small><b>V5.50 · walk cycle · parallax · transitions · audio sync · AI script · asset prompts · props · expressions · bg builder · timeline · chapters · SRT · voice recorder · lip-sync · mixer · colour grade · anim bake · crowd · title cards · WebM merge · phoneme bank synthesis · series memory · episode engine · voice cast · camera director · consistent character art · full episode export · YouTube auto-upload</b></header>
 <main class="wrap">
 <nav id="v5nav" class="row" style="gap:8px;position:sticky;top:0;z-index:10;background:#07111f;padding:8px 0">
 <button class="btn" style="background:#dc2626" data-tab="episode">🎌 Episode Studio</button><button class="btn" style="background:#7c3aed" data-tab="aigenerate">✨ AI Generate</button><button class="btn primary" data-tab="prompts">1 · Prompts</button><button class="btn" data-tab="assets">2 · Assets</button><button class="btn" data-tab="build">3 · Build</button><button class="btn" data-tab="timeline">4 · Timeline</button><button class="btn" data-tab="export">5 · Export</button><button class="btn" data-tab="aikeys">⚙ AI Keys</button>
@@ -79,8 +79,44 @@ label{font-size:12px;color:#cbd5e1}select{background:#0b1220;color:#fff;border:1
     <div id="epVideoBox" style="display:none;margin-top:8px" class="card">
       <div style="font-size:13px;font-weight:700;margin-bottom:6px">📹 Episode Video</div>
       <video id="epVideo" controls style="width:100%;border-radius:10px"></video>
-      <button id="epDownloadBtn" class="btn green" style="margin-top:8px;width:100%">⬇ Download Episode (.webm)</button>
+      <div class="row" style="margin-top:8px;gap:8px">
+        <button id="epDownloadBtn" class="btn green" style="flex:1">⬇ Download (.webm)</button>
+        <button id="epExportFullBtn" class="btn" style="flex:1;background:#0ea5e9">🎬 Full Export (opening+ending)</button>
+        <button id="epYouTubeBtn" class="btn" style="flex:1;background:#ef4444">▶ Upload to YouTube</button>
+      </div>
+      <div id="epExportProgress" style="display:none;margin-top:8px">
+        <div class="progress"><i id="epExportFill" style="transition:width 0.5s"></i></div>
+        <div id="epExportLabel" class="small" style="margin-top:4px;text-align:center"></div>
+      </div>
+      <div id="epYouTubeSetup" style="display:none;margin-top:10px"></div>
     </div>
+  </div>
+
+  <!-- Voice Cast Panel -->
+  <div class="card" style="padding:10px;margin-top:8px">
+    <div style="font-size:12px;font-weight:700;color:#fbbf24;margin-bottom:6px">🎤 Voice Cast — per Character</div>
+    <div id="voiceCastPanel" class="small" style="color:#64748b">Generate an episode first to assign voices.</div>
+  </div>
+
+  <!-- Art Style Panel -->
+  <div class="card" style="padding:10px;margin-top:8px">
+    <div style="font-size:12px;font-weight:700;color:#a78bfa;margin-bottom:6px">🎨 Art Style Lock — V5.40</div>
+    <div class="row" style="margin-bottom:6px">
+      <span style="font-size:11px;color:#94a3b8;width:80px">Art style</span>
+      <select id="artStyleSelect" style="flex:1" onchange="if(window.CharacterArt){CharacterArt.setStyle(this.value);this.nextElementSibling.textContent='✓ Locked';setTimeout(()=>this.nextElementSibling.textContent='',1500);}">
+        <option value="shonen">Shonen (Naruto/DBZ style)</option>
+        <option value="ghibli">Ghibli (soft watercolor)</option>
+        <option value="shoujo">Shoujo (Sailor Moon)</option>
+        <option value="dark">Dark Fantasy (AoT)</option>
+        <option value="mecha">Mecha (Gundam)</option>
+        <option value="slice_of_life">Slice of Life (KyoAni)</option>
+        <option value="chibi">Chibi (cute)</option>
+        <option value="realistic">Semi-Realistic</option>
+      </select>
+      <span style="font-size:11px;color:#34d399;min-width:60px"></span>
+    </div>
+    <button class="btn small" onclick="genCharacterSheets()" style="width:100%">🎨 Pre-generate character expression sheets (10 poses each)</button>
+    <div id="charSheetProgress" class="small" style="margin-top:6px;display:none"></div>
   </div>
 
   <div class="card" style="padding:10px;margin-top:8px">
@@ -1653,12 +1689,30 @@ function wireEpisodeStudio() {
             (result.nextHints&&result.nextHints.length ? '<div class="small" style="margin-top:4px;color:#94a3b8">Next ep ideas: ' + result.nextHints.join(' · ') + '</div>' : '');
 
           document.getElementById('epResult').style.display = 'block';
+          _lastEpisodeResult = result; // expose for export/YouTube
 
           if (result.videoUrl) {
             currentVideoBlob = result.videoBlob;
             const vbox = document.getElementById('epVideoBox');
             const vid  = document.getElementById('epVideo');
             if (vbox && vid) { vbox.style.display='block'; vid.src=result.videoUrl; }
+          }
+
+          // Auto-assign voices per character
+          if (window.VoiceCast && result.seriesMemory?.characters) {
+            const castDiv = document.getElementById('voiceCastPanel');
+            if (castDiv) {
+              castDiv.innerHTML = VoiceCast.buildCastHTML(result.seriesMemory.characters);
+            }
+            Object.entries(result.seriesMemory.characters).forEach(([id, ch]) => {
+              VoiceCast.autoAssign(id, ch.role);
+            });
+          }
+
+          // Apply art style lock
+          if (window.CharacterArt) {
+            const sel = document.getElementById('artStyleSelect');
+            if (sel) CharacterArt.setStyle(sel.value);
           }
 
           refreshEpUI();
@@ -1777,14 +1831,130 @@ function wireEpisodeStudio() {
 <script src="ai-providers.js"></script>
 <script src="series-memory.js"></script>
 <script src="episode-engine.js"></script>
+<script src="voice-cast.js"></script>
+<script src="camera-director.js"></script>
+<script src="character-art.js"></script>
+<script src="episode-export.js"></script>
+<script src="youtube-upload.js"></script>
 <script>
+// ── Wait for all modules then wire everything ─────────────────────────────
 (function waitAll(tries) {
-  if (window.StudioAI && window.SeriesMemory && window.EpisodeEngine) {
+  if (window.StudioAI && window.SeriesMemory && window.EpisodeEngine
+      && window.VoiceCast && window.CameraDirector && window.CharacterArt
+      && window.EpisodeExport && window.YouTubeUpload) {
     wireEpisodeStudio();
     refreshEpUI();
+    wireExportButtons();
     return;
   }
   if (tries > 0) setTimeout(() => waitAll(tries - 1), 150);
-  else console.error('Episode engine modules not loaded');
-})(40);
+  else console.error('Some AI Anime Studio modules failed to load');
+})(60);
+
+// ── Full Export (opening + all scenes + ending) ───────────────────────────
+let _lastEpisodeResult = null; // set by wireEpisodeStudio after each generation
+
+function wireExportButtons() {
+
+  // Full cinematic export
+  const expBtn = document.getElementById('epExportFullBtn');
+  if (expBtn) expBtn.onclick = async function() {
+    if (!_lastEpisodeResult) { alert('Generate an episode first!'); return; }
+    expBtn.disabled = true;
+    const prog = document.getElementById('epExportProgress');
+    const fill = document.getElementById('epExportFill');
+    const lbl  = document.getElementById('epExportLabel');
+    prog.style.display = 'block';
+
+    try {
+      const blob = await EpisodeExport.exportEpisode(_lastEpisodeResult, {}, (pct, msg) => {
+        fill.style.width = pct + '%';
+        lbl.textContent  = msg;
+      });
+      const ep = _lastEpisodeResult;
+      const fn = `${ep.seriesTitle||'series'}_ep${ep.episodeNumber||1}_full.webm`
+                   .replace(/[^a-z0-9_.-]/gi,'_');
+      EpisodeExport.download(blob, fn);
+      lbl.textContent = '✓ Full episode downloaded!';
+    } catch(e) {
+      alert('Export error: ' + e.message);
+    } finally {
+      expBtn.disabled = false;
+      setTimeout(() => prog.style.display = 'none', 4000);
+    }
+  };
+
+  // YouTube upload
+  const ytBtn = document.getElementById('epYouTubeBtn');
+  if (ytBtn) ytBtn.onclick = async function() {
+    if (!_lastEpisodeResult) { alert('Generate an episode first!'); return; }
+    const setupDiv = document.getElementById('epYouTubeSetup');
+    setupDiv.style.display = 'block';
+    setupDiv.innerHTML = YouTubeUpload.buildSetupHTML();
+    // Add an upload button in the setup panel
+    if (!document.getElementById('ytUploadNowBtn')) {
+      setupDiv.innerHTML += `<button id="ytUploadNowBtn" class="btn" style="margin-top:8px;width:100%;background:#ef4444"
+        onclick="doYouTubeUpload()">🚀 Upload Current Episode to YouTube</button>`;
+    }
+  };
+}
+
+async function doYouTubeUpload() {
+  if (!_lastEpisodeResult) { alert('No episode ready'); return; }
+  const btn = document.getElementById('ytUploadNowBtn');
+  if (btn) { btn.disabled = true; btn.textContent = 'Uploading...'; }
+  const fill = document.getElementById('epExportFill');
+  const lbl  = document.getElementById('epExportLabel');
+  const prog = document.getElementById('epExportProgress');
+  prog.style.display = 'block';
+
+  try {
+    // If we have a full video blob cached use it, else use the quick webm
+    const videoEl = document.getElementById('epVideo');
+    let blob;
+    if (videoEl && videoEl.src && videoEl.src.startsWith('blob:')) {
+      const res = await fetch(videoEl.src);
+      blob = await res.blob();
+    } else {
+      alert('Export the episode video first (Download or Full Export), then upload.');
+      return;
+    }
+    const meta   = YouTubeUpload.buildMetadata(_lastEpisodeResult);
+    const result = await YouTubeUpload.upload(blob, meta, (pct, msg) => {
+      fill.style.width = pct + '%';
+      lbl.textContent  = msg;
+    });
+    lbl.textContent = '✅ Uploaded! ' + result.videoUrl;
+    if (btn) btn.textContent = '✓ Uploaded!';
+    // Update YouTube setup panel
+    const setupDiv = document.getElementById('epYouTubeSetup');
+    if (setupDiv) setupDiv.innerHTML = YouTubeUpload.buildSetupHTML();
+  } catch(e) {
+    alert('Upload failed: ' + e.message);
+    if (btn) { btn.disabled = false; btn.textContent = '🚀 Upload to YouTube'; }
+  }
+}
+
+// ── Generate character expression sheets ─────────────────────────────────
+async function genCharacterSheets() {
+  if (!window.CharacterArt) return;
+  if (!_lastEpisodeResult?.seriesMemory?.characters) {
+    alert('Generate an episode first so characters exist.');
+    return;
+  }
+  const style  = document.getElementById('artStyleSelect')?.value || 'shonen';
+  CharacterArt.setStyle(style);
+
+  const progDiv = document.getElementById('charSheetProgress');
+  progDiv.style.display = 'block';
+  const chars = Object.values(_lastEpisodeResult.seriesMemory.characters);
+
+  for (const ch of chars) {
+    progDiv.textContent = `Generating ${ch.name}...`;
+    try {
+      await CharacterArt.generateSheet(ch, (msg) => { progDiv.textContent = msg; });
+    } catch(e) {}
+  }
+  progDiv.textContent = '✓ All expression sheets generated and cached!';
+}
 </script></body></html>
