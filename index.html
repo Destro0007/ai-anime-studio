@@ -33,8 +33,69 @@ label{font-size:12px;color:#cbd5e1}select{background:#0b1220;color:#fff;border:1
 <header class="top"><small>AI ANIME STUDIO</small><b>V5.36 · walk cycle · parallax · transitions · audio sync · AI script · asset prompts · props · expressions · bg builder · timeline · chapters · SRT · voice recorder · lip-sync · mixer · colour grade · anim bake · crowd · title cards · WebM merge · phoneme bank synthesis</b></header>
 <main class="wrap">
 <nav id="v5nav" class="row" style="gap:8px;position:sticky;top:0;z-index:10;background:#07111f;padding:8px 0">
-<button class="btn" style="background:#7c3aed" data-tab="aigenerate">✨ AI Generate</button><button class="btn primary" data-tab="prompts">1 · Prompts</button><button class="btn" data-tab="assets">2 · Assets</button><button class="btn" data-tab="build">3 · Build</button><button class="btn" data-tab="timeline">4 · Timeline</button><button class="btn" data-tab="export">5 · Export</button><button class="btn" data-tab="aikeys">⚙ AI Keys</button>
+<button class="btn" style="background:#dc2626" data-tab="episode">🎌 Episode Studio</button><button class="btn" style="background:#7c3aed" data-tab="aigenerate">✨ AI Generate</button><button class="btn primary" data-tab="prompts">1 · Prompts</button><button class="btn" data-tab="assets">2 · Assets</button><button class="btn" data-tab="build">3 · Build</button><button class="btn" data-tab="timeline">4 · Timeline</button><button class="btn" data-tab="export">5 · Export</button><button class="btn" data-tab="aikeys">⚙ AI Keys</button>
 </nav>
+<!-- ══ V5.38 EPISODE STUDIO ══ -->
+<section class="card" data-page="episode">
+<h3>🎌 Episode Studio — V5.38</h3>
+<p class="small">Fully automated 30-minute episode generator with series memory. Type your series idea once — every episode continues the story, remembers your characters, and builds on what happened before.</p>
+
+<!-- Series Setup (shown only before first episode) -->
+<div id="epSeriesSetup">
+  <div class="card" style="padding:10px;margin-bottom:8px">
+    <div style="font-size:12px;font-weight:700;color:#fbbf24;margin-bottom:8px">📺 Series Setup (one time)</div>
+    <div class="row" style="margin-bottom:6px"><span style="font-size:11px;width:100px;color:#94a3b8">Series title</span><input type="text" id="epSeriesTitle" placeholder="e.g. Shadow Realm Chronicles" style="flex:1;max-width:none"></div>
+    <div class="row" style="margin-bottom:6px"><span style="font-size:11px;width:100px;color:#94a3b8">Genre</span><input type="text" id="epGenre" placeholder="e.g. action adventure fantasy" style="flex:1;max-width:none"></div>
+    <div class="row" style="margin-bottom:6px"><span style="font-size:11px;width:100px;color:#94a3b8">World/Setting</span><input type="text" id="epSetting" placeholder="e.g. feudal Japan with magic" style="flex:1;max-width:none"></div>
+    <div style="font-size:11px;color:#94a3b8;margin:6px 0">Main characters (one per line: Name, description, role)</div>
+    <textarea id="epCharacters" style="min-height:80px;font-size:11px" placeholder="Ryu, young samurai with a mysterious past, hero&#10;Sakura, village healer who can see spirits, ally&#10;Lord Kage, ruthless warlord seeking immortality, villain"></textarea>
+    <button id="epInitBtn" class="btn green" style="margin-top:8px">✓ Start Series</button>
+  </div>
+</div>
+
+<!-- Episode Generator (shown after series initialized) -->
+<div id="epGenerator" style="display:none">
+  <div id="epSeriesInfo" class="card" style="padding:8px;margin-bottom:8px;background:#ffffff05"></div>
+
+  <div class="card" style="padding:10px;margin-bottom:8px">
+    <div style="font-size:12px;font-weight:700;color:#fbbf24;margin-bottom:6px">🎬 Generate Next Episode</div>
+    <textarea id="epHint" style="min-height:60px;font-size:12px" placeholder="Optional: give a direction for this episode (leave blank to auto-continue the story)&#10;e.g. 'Ryu discovers the truth about his father' or 'A new enemy appears from the east'"></textarea>
+    <div class="row" style="margin-top:8px">
+      <button id="epGenerateBtn" class="btn" style="background:#dc2626;font-size:14px">🎌 Generate Episode</button>
+      <span id="epSpinner" style="display:none" class="small">⏳ Generating...</span>
+    </div>
+  </div>
+
+  <div id="epProgressBar" style="display:none;margin-bottom:8px">
+    <div class="progress"><i id="epProgressFill" style="transition:width 0.5s"></i></div>
+    <div id="epProgressLabel" class="small" style="margin-top:4px;text-align:center"></div>
+  </div>
+
+  <div id="epLog" class="scroll" style="display:none;background:#0b1220;border-radius:10px;padding:8px;font-size:11px;color:#94a3b8;max-height:120px"></div>
+
+  <div id="epResult" style="display:none;margin-top:10px">
+    <div id="epResultHeader" class="card" style="padding:10px;background:#7c3aed22;border-color:#7c3aed44;margin-bottom:8px"></div>
+    <div id="epScenes"></div>
+    <div id="epVideoBox" style="display:none;margin-top:8px" class="card">
+      <div style="font-size:13px;font-weight:700;margin-bottom:6px">📹 Episode Video</div>
+      <video id="epVideo" controls style="width:100%;border-radius:10px"></video>
+      <button id="epDownloadBtn" class="btn green" style="margin-top:8px;width:100%">⬇ Download Episode (.webm)</button>
+    </div>
+  </div>
+
+  <div class="card" style="padding:10px;margin-top:8px">
+    <div style="font-size:12px;font-weight:700;color:#94a3b8;margin-bottom:6px">📚 Series Memory</div>
+    <div id="epMemoryInfo" style="font-size:11px;color:#64748b"></div>
+    <div class="row" style="margin-top:8px;gap:6px">
+      <button id="epExportMemory" class="btn small">Export memory JSON</button>
+      <button id="epImportMemoryBtn" class="btn small">Import memory</button>
+      <button id="epResetSeries" class="btn small red">Reset series</button>
+    </div>
+    <input type="file" id="epImportFile" accept=".json" style="display:none">
+  </div>
+</div>
+</section>
+
 <!-- ══ V5.37 AI GENERATE EVERYTHING ══ -->
 <section class="card" data-page="aigenerate">
 <h3>✨ AI Generate Everything — V5.37</h3>
@@ -1473,6 +1534,181 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 </script><script src="ai-providers.js"></script>
 <script>
+// ── V5.38 EPISODE STUDIO ─────────────────────────────────────────────────
+function epLog(msg) {
+  const b = document.getElementById('epLog');
+  if (!b) return;
+  b.style.display = 'block';
+  b.innerHTML += '<div>' + msg + '</div>';
+  b.scrollTop = b.scrollHeight;
+}
+function epProgress(pct, label) {
+  const bar  = document.getElementById('epProgressBar');
+  const fill = document.getElementById('epProgressFill');
+  const lbl  = document.getElementById('epProgressLabel');
+  if (!bar) return;
+  bar.style.display = 'block';
+  if (fill) fill.style.width = pct + '%';
+  if (lbl && label) lbl.textContent = label;
+}
+function refreshEpUI() {
+  const Mem = window.SeriesMemory;
+  if (!Mem) return;
+  const db = Mem.getSeries();
+  if (!db || !db.title) {
+    document.getElementById('epSeriesSetup').style.display = 'block';
+    document.getElementById('epGenerator').style.display = 'none';
+    return;
+  }
+  document.getElementById('epSeriesSetup').style.display = 'none';
+  document.getElementById('epGenerator').style.display = 'block';
+  const info = document.getElementById('epSeriesInfo');
+  if (info) {
+    const epCount = db.episodes.length;
+    const chars   = Object.keys(db.characters).length;
+    const last    = db.episodes[epCount-1];
+    info.innerHTML =
+      '<div style="font-size:14px;font-weight:700;color:#a78bfa">📺 ' + db.title + '</div>' +
+      '<div class="small" style="margin-top:4px">' + db.genre + ' · ' + db.setting + '</div>' +
+      '<div class="small" style="margin-top:4px">' + epCount + ' episodes · ' + chars + ' characters</div>' +
+      (last ? '<div class="small" style="margin-top:4px;color:#fbbf24">Last: Ep ' + last.number + ' — "' + last.title + '"</div>' +
+              '<div class="small" style="color:#94a3b8">↳ ' + (last.cliffhanger || last.oneLineSummary || '') + '</div>' : '');
+  }
+  const memInfo = document.getElementById('epMemoryInfo');
+  if (memInfo) {
+    const threads = (db.plotThreads||[]).filter(t=>t.status==='active');
+    memInfo.innerHTML =
+      '<b>' + db.episodes.length + '</b> episodes · <b>' + Object.keys(db.characters).length + '</b> characters · <b>' + threads.length + '</b> active plot threads' +
+      (db.nextEpisodeHints&&db.nextEpisodeHints.length ? '<br><span style="color:#fbbf24">Next ep hints: </span>' + db.nextEpisodeHints.slice(0,2).join(' · ') : '');
+  }
+}
+
+function wireEpisodeStudio() {
+  const initBtn = document.getElementById('epInitBtn');
+  const genBtn  = document.getElementById('epGenerateBtn');
+  if (!initBtn || !genBtn) return;
+
+  initBtn.onclick = () => {
+    const title = document.getElementById('epSeriesTitle').value.trim();
+    const genre = document.getElementById('epGenre').value.trim();
+    const setting = document.getElementById('epSetting').value.trim();
+    if (!title) { alert('Enter a series title.'); return; }
+    const rawChars = document.getElementById('epCharacters').value.trim();
+    const chars = rawChars.split('\n').filter(Boolean).map(line => {
+      const parts = line.split(',').map(s=>s.trim());
+      return { name: parts[0]||'Character', description: parts[1]||'', role: parts[2]||'main' };
+    });
+    window.SeriesMemory.init(title, genre||'anime adventure', setting||'fantasy world', chars);
+    refreshEpUI();
+  };
+
+  genBtn.onclick = async () => {
+    const EE  = window.EpisodeEngine;
+    const Mem = window.SeriesMemory;
+    if (!EE || !Mem)  { alert('Episode engine not loaded yet. Wait a moment and try again.'); return; }
+    const db = Mem.getSeries();
+    if (!db || !db.title) { alert('Set up your series first.'); return; }
+
+    const hint = document.getElementById('epHint').value.trim();
+    document.getElementById('epLog').innerHTML = '';
+    document.getElementById('epLog').style.display = 'block';
+    document.getElementById('epResult').style.display = 'none';
+    document.getElementById('epProgressBar').style.display = 'block';
+    document.getElementById('epSpinner').style.display = 'inline';
+    genBtn.disabled = true;
+    genBtn.textContent = '⏳ Generating...';
+
+    let currentVideoBlob = null;
+
+    await EE.generateEpisode(
+      { userHint: hint },
+      {
+        onLog: msg => { epLog(msg); },
+        onProgress: (pct) => epProgress(pct, pct + '%'),
+        onSceneReady: (sc, idx, total) => {
+          const container = document.getElementById('epScenes');
+          if (!container) return;
+          const div = document.createElement('div');
+          div.className = 'card';
+          div.style.marginBottom = '6px';
+          div.innerHTML =
+            '<div style="font-size:12px;font-weight:700;margin-bottom:4px">Scene ' + idx + '/' + total + ': ' + (sc.setting||'') + '</div>' +
+            (sc.backgroundUrl ? '<img src="'+sc.backgroundUrl+'" style="width:100%;border-radius:8px;max-height:120px;object-fit:cover;margin-bottom:4px">' : '') +
+            '<div class="small">' + (sc.action||'') + '</div>' +
+            (sc.audioLines||[]).slice(0,2).map(dl =>
+              '<div style="margin-top:4px;font-size:11px"><span style="color:#fbbf24">'+dl.character+':</span> '+dl.line.slice(0,80)+'...</div>'
+            ).join('');
+          container.appendChild(div);
+        },
+        onDone: (result) => {
+          genBtn.disabled = false;
+          genBtn.textContent = '🎌 Generate Episode';
+          document.getElementById('epSpinner').style.display = 'none';
+
+          const hdr = document.getElementById('epResultHeader');
+          if (hdr) hdr.innerHTML =
+            '<div style="font-size:16px;font-weight:700;color:#a78bfa">Episode ' + result.episodeNumber + ': ' + result.title + '</div>' +
+            '<div class="small" style="margin-top:4px">' + (result.summary||'') + '</div>' +
+            (result.cliffhanger ? '<div class="small" style="margin-top:4px;color:#fbbf24">⚡ ' + result.cliffhanger + '</div>' : '') +
+            (result.nextHints&&result.nextHints.length ? '<div class="small" style="margin-top:4px;color:#94a3b8">Next ep ideas: ' + result.nextHints.join(' · ') + '</div>' : '');
+
+          document.getElementById('epResult').style.display = 'block';
+
+          if (result.videoUrl) {
+            currentVideoBlob = result.videoBlob;
+            const vbox = document.getElementById('epVideoBox');
+            const vid  = document.getElementById('epVideo');
+            if (vbox && vid) { vbox.style.display='block'; vid.src=result.videoUrl; }
+          }
+
+          refreshEpUI();
+          epLog('✅ Episode ' + result.episodeNumber + ' complete! Series memory updated.');
+        },
+        onError: (e) => {
+          genBtn.disabled = false;
+          genBtn.textContent = '🎌 Generate Episode';
+          document.getElementById('epSpinner').style.display = 'none';
+          epLog('❌ ' + e);
+        }
+      }
+    );
+
+    // Wire download button
+    const dlBtn = document.getElementById('epDownloadBtn');
+    if (dlBtn && currentVideoBlob) {
+      dlBtn.onclick = () => {
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(currentVideoBlob);
+        a.download = 'episode-' + (Mem.getEpisodeCount()) + '.webm';
+        a.click();
+      };
+    }
+  };
+
+  // Memory export/import/reset
+  document.getElementById('epExportMemory').onclick = () => {
+    const json = window.SeriesMemory.exportJSON();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([json],{type:'application/json'}));
+    a.download = 'series-memory.json';
+    a.click();
+  };
+  document.getElementById('epImportMemoryBtn').onclick = () => document.getElementById('epImportFile').click();
+  document.getElementById('epImportFile').onchange = (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    const r = new FileReader();
+    r.onload = ev => { if(window.SeriesMemory.importJSON(ev.target.result)) { refreshEpUI(); alert('Memory imported!'); } else alert('Invalid file.'); };
+    r.readAsText(f);
+  };
+  document.getElementById('epResetSeries').onclick = () => {
+    if (confirm('Reset series? This deletes all episode history and characters.')) {
+      window.SeriesMemory.reset(); refreshEpUI();
+      document.getElementById('epSeriesSetup').style.display = 'block';
+      document.getElementById('epGenerator').style.display = 'none';
+    }
+  };
+}
+
 // Wire AI button AFTER ai-providers.js has loaded
 (function waitForAI(tries) {
   if (window.StudioAI) {
@@ -1537,4 +1773,18 @@ document.addEventListener('DOMContentLoaded', () => {
   if (tries > 0) setTimeout(() => waitForAI(tries - 1), 100);
   else console.error('StudioAI not loaded');
 })(30);
+</script>
+<script src="ai-providers.js"></script>
+<script src="series-memory.js"></script>
+<script src="episode-engine.js"></script>
+<script>
+(function waitAll(tries) {
+  if (window.StudioAI && window.SeriesMemory && window.EpisodeEngine) {
+    wireEpisodeStudio();
+    refreshEpUI();
+    return;
+  }
+  if (tries > 0) setTimeout(() => waitAll(tries - 1), 150);
+  else console.error('Episode engine modules not loaded');
+})(40);
 </script></body></html>
