@@ -276,7 +276,7 @@ select{
   <div class="apiBanner">
     <h2>⚡ AI Key Needed</h2>
     <p id="apiOverlayMsg">To generate anime, you need a free Gemini API key. Get one in 30 seconds — no credit card needed.</p>
-    <input type="password" class="apiInput" id="apiKeyInput" placeholder="Paste your Gemini API key here (AIza...)">
+    <input type="password" class="apiInput" id="apiKeyInput" placeholder="Paste your Gemini API key here (AQ.Ab8R... or AIza...)">
     <div class="apiBtns">
       <a href="https://aistudio.google.com/app/apikey" target="_blank">🔑 Get Free Key</a>
       <button onclick="saveApiKey()">✓ Save & Continue</button>
@@ -304,7 +304,7 @@ select{
   <div style="font-size:16px;font-weight:800;margin-bottom:16px">⚙ Settings & Tools</div>
   <div class="drawerLabel">AI Key</div>
   <div style="font-size:11px;color:#64748b;margin-bottom:8px" id="keyStatus">Checking...</div>
-  <input type="password" id="drawerKeyInput" placeholder="Gemini key (AIza...)" style="width:100%;background:#020617;color:#fff;border:1px solid #ffffff20;border-radius:10px;padding:10px;font-size:12px;margin-bottom:8px">
+  <input type="password" id="drawerKeyInput" placeholder="Gemini key (AQ.Ab8R... or AIza...)" style="width:100%;background:#020617;color:#fff;border:1px solid #ffffff20;border-radius:10px;padding:10px;font-size:12px;margin-bottom:8px">
   <button class="btn btn-purple" style="font-size:12px;padding:10px" onclick="saveApiKeyDrawer()">Save Key</button>
   <div class="drawerSep"></div>
   <div class="drawerLabel">Quick Actions</div>
@@ -481,7 +481,7 @@ function closeDrawer() {
 
 // ── API KEY MANAGEMENT ────────────────────────────────────────────────────────
 function getApiKey() {
-  try { return JSON.parse(localStorage.getItem('aias_ai_cfg_v1')||'{}').gemini_key || ''; }
+  try { return JSON.parse(localStorage.getItem('aias_ai_cfg')||'{}').gemini_key || ''; }
   catch { return ''; }
 }
 
@@ -506,9 +506,9 @@ function _saveKey(key) {
   if (window.StudioAI) StudioAI.saveKeys({ gemini_key: key });
   else {
     try {
-      const cfg = JSON.parse(localStorage.getItem('aias_ai_cfg_v1')||'{}');
+      const cfg = JSON.parse(localStorage.getItem('aias_ai_cfg')||'{}');
       cfg.gemini_key = key;
-      localStorage.setItem('aias_ai_cfg_v1', JSON.stringify(cfg));
+      localStorage.setItem('aias_ai_cfg', JSON.stringify(cfg));
     } catch {}
   }
   updateKeyStatus();
