@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#07111f"><link rel="manifest" href="manifest.webmanifest">
-<title>AI Anime Studio V5.60</title>
+<title>AI Anime Studio V5.65</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#020617;color:#fff;font-family:system-ui,sans-serif}
 .top{padding:12px 14px;background:#07111f;border-bottom:1px solid #ffffff18;position:sticky;top:0;z-index:5}
@@ -30,7 +30,7 @@ input[type=text],input[type=number]{background:#020617;color:#fff;border:1px sol
 #renderCanvas{position:absolute;left:-9999px;top:0}
 label{font-size:12px;color:#cbd5e1}select{background:#0b1220;color:#fff;border:1px solid #ffffff22;border-radius:8px;padding:6px}
 </style></head><body>
-<header class="top"><small>AI ANIME STUDIO</small><b>V5.60 · walk cycle · parallax · transitions · audio sync · AI script · asset prompts · props · expressions · bg builder · timeline · chapters · SRT · voice recorder · lip-sync · mixer · colour grade · anim bake · crowd · title cards · WebM merge · phoneme bank synthesis · series memory · episode engine · voice cast · camera director · consistent character art · full episode export · YouTube auto-upload · lip-sync engine · auto episode schedule · scene transitions · SFX library · season arc planner · episode library · emotion particles · dynamic music · character wizard · continuity guard</b></header>
+<header class="top"><small>AI ANIME STUDIO</small><b>V5.65 · walk cycle · parallax · transitions · audio sync · AI script · asset prompts · props · expressions · bg builder · timeline · chapters · SRT · voice recorder · lip-sync · mixer · colour grade · anim bake · crowd · title cards · WebM merge · phoneme bank synthesis · series memory · episode engine · voice cast · camera director · consistent character art · full episode export · YouTube auto-upload · lip-sync engine · auto episode schedule · scene transitions · SFX library · season arc planner · episode library · emotion particles · dynamic music · character wizard · continuity guard · story bible · live preview · thumbnail generator · social poster · AI voice director</b></header>
 <main class="wrap">
 <nav id="v5nav" class="row" style="gap:8px;position:sticky;top:0;z-index:10;background:#07111f;padding:8px 0">
 <button class="btn" style="background:#dc2626" data-tab="episode">🎌 Episode Studio</button><button class="btn" style="background:#7c3aed" data-tab="aigenerate">✨ AI Generate</button><button class="btn primary" data-tab="prompts">1 · Prompts</button><button class="btn" data-tab="assets">2 · Assets</button><button class="btn" data-tab="build">3 · Build</button><button class="btn" data-tab="timeline">4 · Timeline</button><button class="btn" data-tab="export">5 · Export</button><button class="btn" data-tab="aikeys">⚙ AI Keys</button>
@@ -120,6 +120,31 @@ label{font-size:12px;color:#cbd5e1}select{background:#0b1220;color:#fff;border:1
   <!-- Character Wizard Panel -->
   <div class="card" style="padding:10px;margin-top:8px">
     <div id="characterWizardPanel"></div>
+  </div>
+
+  <!-- Live Preview Canvas Panel -->
+  <div class="card" style="padding:10px;margin-top:8px">
+    <div id="livePreviewPanel"></div>
+  </div>
+
+  <!-- Story Bible Panel -->
+  <div class="card" style="padding:10px;margin-top:8px">
+    <div id="storyBiblePanel"></div>
+  </div>
+
+  <!-- Thumbnail Panel -->
+  <div class="card" style="padding:10px;margin-top:8px">
+    <div id="thumbPanel"></div>
+  </div>
+
+  <!-- Social Poster Panel -->
+  <div class="card" style="padding:10px;margin-top:8px">
+    <div id="socialPosterPanel"></div>
+  </div>
+
+  <!-- Voice Director Panel -->
+  <div class="card" style="padding:10px;margin-top:8px">
+    <div id="voiceDirectorPanel"></div>
   </div>
 
   <!-- Episode Library Panel -->
@@ -1881,6 +1906,11 @@ function wireEpisodeStudio() {
 <script src="music-engine.js"></script>
 <script src="character-wizard.js"></script>
 <script src="continuity-guard.js"></script>
+<script src="story-bible.js"></script>
+<script src="live-preview.js"></script>
+<script src="thumbnail-gen.js"></script>
+<script src="social-poster.js"></script>
+<script src="voice-director.js"></script>
 <script>
 // ── Wait for all modules then wire everything ─────────────────────────────
 (function waitAll(tries) {
@@ -1890,7 +1920,9 @@ function wireEpisodeStudio() {
       && window.LipSync && window.Transitions && window.SFXLibrary
       && window.AutoSchedule && window.SeasonPlanner
       && window.EpisodeLibrary && window.EmotionParticles
-      && window.MusicEngine && window.CharacterWizard && window.ContinuityGuard) {
+      && window.MusicEngine && window.CharacterWizard && window.ContinuityGuard
+      && window.StoryBible && window.LivePreview && window.ThumbnailGen
+      && window.SocialPoster && window.VoiceDirector) {
     wireEpisodeStudio();
     refreshEpUI();
     wireExportButtons();
@@ -2014,6 +2046,56 @@ function wireNewFeatures() {
   // Episode Library (V5.56)
   const libPanel = document.getElementById('libraryPanel');
   if (libPanel && window.EpisodeLibrary) libPanel.innerHTML = EpisodeLibrary.buildHTML();
+
+  // Live Preview (V5.62)
+  const lpPanel = document.getElementById('livePreviewPanel');
+  if (lpPanel && window.LivePreview) {
+    lpPanel.innerHTML = LivePreview.buildHTML();
+    // Attach canvas after DOM inserted
+    setTimeout(() => {
+      const cv = document.getElementById('livePreviewCanvas');
+      if (cv && !LivePreview._canvas) {
+        LivePreview.attach(cv);
+        LivePreview._testMood('dramatic');
+      }
+    }, 100);
+  }
+
+  // Story Bible (V5.61)
+  const sbPanel = document.getElementById('storyBiblePanel');
+  if (sbPanel && window.StoryBible) sbPanel.innerHTML = StoryBible.buildHTML();
+
+  // Thumbnail (V5.63)
+  const tPanel = document.getElementById('thumbPanel');
+  if (tPanel && window.ThumbnailGen) tPanel.innerHTML = ThumbnailGen.buildHTML(window._lastEpisodeResult||null);
+
+  // Social Poster (V5.64)
+  const spPost = document.getElementById('socialPosterPanel');
+  if (spPost && window.SocialPoster) spPost.innerHTML = SocialPoster.buildHTML(window._lastEpisodeResult||null, '');
+
+  // Voice Director (V5.65)
+  const vdPanel = document.getElementById('voiceDirectorPanel');
+  if (vdPanel && window.VoiceDirector) vdPanel.innerHTML = VoiceDirector.buildHTML();
+}
+
+// ── Story Bible helper ────────────────────────────────────────────────────────
+async function generateBible() {
+  const idea  = document.getElementById('biblePremiereInput')?.value?.trim();
+  if (!idea) { alert('Enter your series premise first'); return; }
+  const prog  = document.getElementById('bibleProgress');
+  const bar   = document.getElementById('bibleProgressBar');
+  const fill  = document.getElementById('bibleFill');
+  if (prog) prog.style.display = 'block';
+  if (bar)  bar.style.display  = 'block';
+  try {
+    await StoryBible.generate(idea, (pct, msg) => {
+      if (prog) prog.textContent = `[${pct||0}%] ${msg}`;
+      if (fill) fill.style.width = (pct||0) + '%';
+    });
+    document.getElementById('storyBiblePanel').innerHTML = StoryBible.buildHTML();
+  } catch(e) {
+    alert('Bible error: ' + e.message);
+  }
 }
 
 // Save to episode library when an episode finishes (called from wireEpisodeStudio)
@@ -2029,8 +2111,22 @@ function _onEpisodeDone_library(result, videoUrl, ytUrl) {
   }
   // Auto-detect emotion particles on first scene
   if (window.EmotionParticles && result.scenes?.[0]?.emotion) {
-    // Particles will be used in the render pipeline automatically
     window._lastSceneEmotion = result.scenes[0].emotion;
+  }
+  // Refresh new V5.61-V5.65 panels
+  const tPanel2 = document.getElementById('thumbPanel');
+  if (tPanel2 && window.ThumbnailGen) tPanel2.innerHTML = ThumbnailGen.buildHTML(result);
+  const spPost2 = document.getElementById('socialPosterPanel');
+  if (spPost2 && window.SocialPoster) spPost2.innerHTML = SocialPoster.buildHTML(result, ytUrl||'');
+  const vdPanel2 = document.getElementById('voiceDirectorPanel');
+  if (vdPanel2 && window.VoiceDirector) {
+    VoiceDirector.autoCast(result.seriesMemory?.characters, ()=>{}).then(() => {
+      vdPanel2.innerHTML = VoiceDirector.buildHTML();
+    });
+  }
+  // Set live preview to first scene
+  if (window.LivePreview && result.scenes?.[0]) {
+    LivePreview.onSceneStart(result.scenes[0], result);
   }
 }
 
