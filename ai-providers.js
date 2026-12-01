@@ -70,12 +70,19 @@ const TEXT_PROVIDERS = [
       const cfg = getCfg();
       const key = cfg.gemini_key;
       if (!key) throw new Error('no_key');
-      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${key}`, {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 30000);
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${key}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }),
+        signal: ctrl.signal
       });
-      if (!r.ok) throw new Error(r.status);
+      clearTimeout(timer);
+      if (!r.ok) {
+        const errText = await r.text().catch(()=>'');
+        throw new Error(`Gemini ${r.status}: ${errText.slice(0,120)}`);
+      }
       const j = await r.json();
       return j.candidates[0].content.parts[0].text;
     }
