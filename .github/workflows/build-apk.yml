@@ -218,15 +218,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: AI-Anime-Studio-V5.66
-          path: android/app/src/main/assets/../../../build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-          retention-days: 30
-
-      - name: Upload APK (alt path)
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: AI-Anime-Studio-V5.66-debug
           path: android/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: ignore
+          if-no-files-found: error
           retention-days: 30
