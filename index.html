@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#07111f"><link rel="manifest" href="manifest.webmanifest">
-<title>AI Anime Studio V5.50</title>
+<title>AI Anime Studio V5.55</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#020617;color:#fff;font-family:system-ui,sans-serif}
 .top{padding:12px 14px;background:#07111f;border-bottom:1px solid #ffffff18;position:sticky;top:0;z-index:5}
@@ -30,7 +30,7 @@ input[type=text],input[type=number]{background:#020617;color:#fff;border:1px sol
 #renderCanvas{position:absolute;left:-9999px;top:0}
 label{font-size:12px;color:#cbd5e1}select{background:#0b1220;color:#fff;border:1px solid #ffffff22;border-radius:8px;padding:6px}
 </style></head><body>
-<header class="top"><small>AI ANIME STUDIO</small><b>V5.50 · walk cycle · parallax · transitions · audio sync · AI script · asset prompts · props · expressions · bg builder · timeline · chapters · SRT · voice recorder · lip-sync · mixer · colour grade · anim bake · crowd · title cards · WebM merge · phoneme bank synthesis · series memory · episode engine · voice cast · camera director · consistent character art · full episode export · YouTube auto-upload</b></header>
+<header class="top"><small>AI ANIME STUDIO</small><b>V5.55 · walk cycle · parallax · transitions · audio sync · AI script · asset prompts · props · expressions · bg builder · timeline · chapters · SRT · voice recorder · lip-sync · mixer · colour grade · anim bake · crowd · title cards · WebM merge · phoneme bank synthesis · series memory · episode engine · voice cast · camera director · consistent character art · full episode export · YouTube auto-upload · lip-sync engine · auto episode schedule · scene transitions · SFX library · season arc planner</b></header>
 <main class="wrap">
 <nav id="v5nav" class="row" style="gap:8px;position:sticky;top:0;z-index:10;background:#07111f;padding:8px 0">
 <button class="btn" style="background:#dc2626" data-tab="episode">🎌 Episode Studio</button><button class="btn" style="background:#7c3aed" data-tab="aigenerate">✨ AI Generate</button><button class="btn primary" data-tab="prompts">1 · Prompts</button><button class="btn" data-tab="assets">2 · Assets</button><button class="btn" data-tab="build">3 · Build</button><button class="btn" data-tab="timeline">4 · Timeline</button><button class="btn" data-tab="export">5 · Export</button><button class="btn" data-tab="aikeys">⚙ AI Keys</button>
@@ -90,6 +90,21 @@ label{font-size:12px;color:#cbd5e1}select{background:#0b1220;color:#fff;border:1
       </div>
       <div id="epYouTubeSetup" style="display:none;margin-top:10px"></div>
     </div>
+  </div>
+
+  <!-- Season Planner Panel -->
+  <div class="card" style="padding:10px;margin-top:8px">
+    <div id="seasonPlannerPanel"></div>
+  </div>
+
+  <!-- Auto Schedule Panel -->
+  <div class="card" style="padding:10px;margin-top:8px">
+    <div id="autoSchedulePanel"></div>
+  </div>
+
+  <!-- SFX Library Panel -->
+  <div class="card" style="padding:10px;margin-top:8px">
+    <div id="sfxLibraryPanel"></div>
   </div>
 
   <!-- Voice Cast Panel -->
@@ -1836,20 +1851,28 @@ function wireEpisodeStudio() {
 <script src="character-art.js"></script>
 <script src="episode-export.js"></script>
 <script src="youtube-upload.js"></script>
+<script src="lip-sync.js"></script>
+<script src="transitions.js"></script>
+<script src="sfx-library.js"></script>
+<script src="auto-schedule.js"></script>
+<script src="season-planner.js"></script>
 <script>
 // ── Wait for all modules then wire everything ─────────────────────────────
 (function waitAll(tries) {
   if (window.StudioAI && window.SeriesMemory && window.EpisodeEngine
       && window.VoiceCast && window.CameraDirector && window.CharacterArt
-      && window.EpisodeExport && window.YouTubeUpload) {
+      && window.EpisodeExport && window.YouTubeUpload
+      && window.LipSync && window.Transitions && window.SFXLibrary
+      && window.AutoSchedule && window.SeasonPlanner) {
     wireEpisodeStudio();
     refreshEpUI();
     wireExportButtons();
+    wireNewFeatures();
     return;
   }
   if (tries > 0) setTimeout(() => waitAll(tries - 1), 150);
   else console.error('Some AI Anime Studio modules failed to load');
-})(60);
+})(80);
 
 // ── Full Export (opening + all scenes + ending) ───────────────────────────
 let _lastEpisodeResult = null; // set by wireEpisodeStudio after each generation
@@ -1932,6 +1955,75 @@ async function doYouTubeUpload() {
   } catch(e) {
     alert('Upload failed: ' + e.message);
     if (btn) { btn.disabled = false; btn.textContent = '🚀 Upload to YouTube'; }
+  }
+}
+
+// ── Wire new V5.51-V5.55 features ────────────────────────────────────────
+function wireNewFeatures() {
+  // Season Planner
+  const spPanel = document.getElementById('seasonPlannerPanel');
+  if (spPanel && window.SeasonPlanner) spPanel.innerHTML = SeasonPlanner.buildHTML();
+
+  // Auto Schedule
+  const asPanel = document.getElementById('autoSchedulePanel');
+  if (asPanel && window.AutoSchedule) asPanel.innerHTML = AutoSchedule.buildHTML();
+
+  // SFX Library
+  const sfxPanel = document.getElementById('sfxLibraryPanel');
+  if (sfxPanel && window.SFXLibrary) sfxPanel.innerHTML = SFXLibrary.buildHTML();
+}
+
+// Season planner button handlers (called from SeasonPlanner.buildHTML)
+async function planSeason() {
+  const idea = document.getElementById('seasonIdeaInput')?.value?.trim();
+  if (!idea) { alert('Enter your series idea first'); return; }
+  const prog = document.getElementById('seasonPlanProgress');
+  if (prog) prog.style.display = 'block';
+  try {
+    await SeasonPlanner.generatePlan(idea, (pct, msg) => {
+      if (prog) prog.textContent = (pct !== null ? `[${pct}%] ` : '') + msg;
+    });
+    // Re-render the panel
+    const spPanel = document.getElementById('seasonPlannerPanel');
+    if (spPanel) spPanel.innerHTML = SeasonPlanner.buildHTML();
+  } catch(e) {
+    alert('Season plan error: ' + e.message);
+    if (prog) prog.textContent = '❌ ' + e.message;
+  }
+}
+
+async function genEpisodeFromPlan(epNum) {
+  const prog = document.getElementById('seasonPlanProgress');
+  if (prog) { prog.style.display='block'; prog.textContent='Starting...'; }
+  try {
+    const result = await SeasonPlanner.generateEpisodeFromPlan(epNum, (pct, msg) => {
+      if (prog) prog.textContent = (pct !== null ? `[${pct}%] ` : '') + msg;
+    });
+    _lastEpisodeResult = result;
+    // Refresh UI
+    const spPanel = document.getElementById('seasonPlannerPanel');
+    if (spPanel) spPanel.innerHTML = SeasonPlanner.buildHTML();
+    if (prog) prog.textContent = `✅ Episode ${epNum} done!`;
+  } catch(e) {
+    alert('Error: ' + e.message);
+  }
+}
+
+async function genAllFromPlan() {
+  const prog = document.getElementById('seasonPlanProgress');
+  if (prog) prog.style.display = 'block';
+  try {
+    await SeasonPlanner.generateAll(
+      (epNum, result) => {
+        _lastEpisodeResult = result;
+        if (prog) prog.textContent = `✅ Episode ${epNum} complete!`;
+        const spPanel = document.getElementById('seasonPlannerPanel');
+        if (spPanel) spPanel.innerHTML = SeasonPlanner.buildHTML();
+      },
+      (pct, msg) => { if (prog) prog.textContent = (pct!==null?`[${pct}%] `:'') + msg; }
+    );
+  } catch(e) {
+    alert('Error: ' + e.message);
   }
 }
 
