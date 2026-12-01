@@ -718,16 +718,21 @@ Write 3 scenes.`;
       btn.disabled = false;
 
     } catch(err) {
-      addLog('❌ ' + (err.message || err), 'logErr');
-      setProgress(0, '');
+      const msg = err.message || String(err);
+      addLog('❌ ' + msg, 'logErr');
+      await new Promise(r => setTimeout(r, 1200));
+      hideProg();
       btn.disabled = false;
       // If key error — show key overlay again
-      if (/key|api|401|403|unauthorized|no_key/i.test(err.message || '')) {
-        await new Promise(r => setTimeout(r, 1500));
-        hideProg();
-        needKey(() => generate(), '⚠️ Your magic key didn\'t work. Try getting a new one from aistudio.google.com');
+      if (/key|api|401|403|unauthorized|no_key/i.test(msg)) {
+        needKey(() => generate(), '⚠️ Your magic key didn\'t work. Get a new free one! 🔑');
       } else {
-        toast('❌ ' + (err.message || 'Something went wrong').slice(0, 80), 4000);
+        // Friendly kid-readable error
+        const friendly = msg.includes('JSON') ? '😅 AI gave a weird answer — tap again!'
+          : msg.includes('fetch') || msg.includes('network') || msg.includes('500') ? '📶 Network hiccup! Check internet and try again.'
+          : msg.includes('timeout') || msg.includes('abort') ? '⏰ AI took too long — tap again!'
+          : '😅 Oops! Something went wrong. Tap again!';
+        toast(friendly, 5000);
       }
     }
   }, '🔑 You need a free magic key to make anime! Get it from Google in 30 seconds — it\'s free! 🎉');
@@ -866,6 +871,12 @@ function clearAll() {
     if (tries <= 0) console.warn('Some modules not loaded — running in lite mode');
     loadSeries();
     updateKeyStatus();
+    // First-run: show key overlay immediately if no key stored
+    if (!getKey()) {
+      setTimeout(() => {
+        document.getElementById('keyOverlay').classList.add('show');
+      }, 600);
+    }
   } else {
     setTimeout(() => boot(tries - 1), 150);
   }
