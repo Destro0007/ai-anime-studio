@@ -64,9 +64,7 @@ jobs:
                   versionCode 536
                   versionName "5.36"
               }
-              buildTypes {
-                  debug { }
-              }
+              buildTypes { debug { } }
               compileOptions {
                   sourceCompatibility JavaVersion.VERSION_17
                   targetCompatibility JavaVersion.VERSION_17
@@ -77,6 +75,7 @@ jobs:
           }
           EOF
 
+          # Gradle wrapper properties
           cat > android/gradle/wrapper/gradle-wrapper.properties << 'EOF'
           distributionBase=GRADLE_USER_HOME
           distributionPath=wrapper/dists
@@ -85,7 +84,11 @@ jobs:
           zipStorePath=wrapper/dists
           EOF
 
-          # Download official gradlew from gradle releases
+          # Download gradle-wrapper.jar
+          curl -sL "https://github.com/gradle/gradle/raw/v8.6.0/gradle/wrapper/gradle-wrapper.jar" \
+               -o android/gradle/wrapper/gradle-wrapper.jar
+
+          # Download gradlew script
           curl -sL "https://raw.githubusercontent.com/gradle/gradle/v8.6.0/gradlew" \
                -o android/gradlew
           chmod +x android/gradlew
@@ -165,7 +168,7 @@ jobs:
           EOF
 
           python3 -c "
-          import struct, zlib, os
+          import struct, zlib
           def make_png(size, r, g, b):
               def chunk(tag, data):
                   c = zlib.crc32(tag + data) & 0xffffffff
@@ -176,10 +179,10 @@ jobs:
           open('android/app/src/main/res/mipmap-hdpi/ic_launcher.png','wb').write(make_png(72,102,51,153))
           "
 
-      - name: Accept Android SDK licenses & install build tools
+      - name: Install Android SDK components
         run: |
-          yes | $ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager --licenses || true
-          $ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager \
+          yes | ${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager --licenses || true
+          ${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager \
             "platform-tools" \
             "platforms;android-34" \
             "build-tools;34.0.0"
@@ -188,7 +191,10 @@ jobs:
         working-directory: android
         env:
           ANDROID_HOME: ${{ env.ANDROID_SDK_ROOT }}
-        run: ./gradlew assembleDebug --no-daemon
+        run: |
+          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT"
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          ./gradlew assembleDebug --no-daemon --stacktrace
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
