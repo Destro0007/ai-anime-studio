@@ -751,12 +751,26 @@ async function startGenerate() {
 
       // Use EpisodeEngine if available, else direct AI call
       let result;
-      if (window.EpisodeEngine) {
-        result = await EpisodeEngine.generate(fullPrompt, (pct, msg) => {
-          setProgress(15 + Math.round(pct * 0.6), msg);
+      if (window.EpisodeEngine && typeof EpisodeEngine.generateEpisode === 'function') {
+        result = await new Promise((resolve, reject) => {
+          EpisodeEngine.generateEpisode({
+            seriesTitle: _series.title,
+            genre:       _series.genre,
+            setting:     _series.setting,
+            userHint:    hint,
+            characters:  _series.characters ? _series.characters.split('\n').filter(Boolean).map(l => {
+              const [name,...rest] = l.split(','); return { name: name.trim(), description: rest.join(',').trim() };
+            }) : []
+          }, {
+            onLog:      msg => addLog(msg, 'info'),
+            onProgress: (pct, msg) => setProgress(15 + Math.round(pct * 0.6), msg),
+            onDone:     ep  => resolve(ep),
+            onError:    err => reject(new Error(err))
+          });
         });
       } else {
-        // Fallback: direct AI call
+        // Fallback: direct AI call via StudioAI
+        setProgress(15, 'Calling AI to write episode script...');
         const raw = await StudioAI.generateScript(fullPrompt, msg => addLog(msg,'info'));
         result = raw?.data || raw;
         setProgress(70, 'Script complete!');
