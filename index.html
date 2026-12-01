@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#07111f"><link rel="manifest" href="manifest.webmanifest">
-<title>AI Anime Studio V5.36</title>
+<title>AI Anime Studio V5.37</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#020617;color:#fff;font-family:system-ui,sans-serif}
 .top{padding:12px 14px;background:#07111f;border-bottom:1px solid #ffffff18;position:sticky;top:0;z-index:5}
@@ -33,8 +33,69 @@ label{font-size:12px;color:#cbd5e1}select{background:#0b1220;color:#fff;border:1
 <header class="top"><small>AI ANIME STUDIO</small><b>V5.36 · walk cycle · parallax · transitions · audio sync · AI script · asset prompts · props · expressions · bg builder · timeline · chapters · SRT · voice recorder · lip-sync · mixer · colour grade · anim bake · crowd · title cards · WebM merge · phoneme bank synthesis</b></header>
 <main class="wrap">
 <nav id="v5nav" class="row" style="gap:8px;position:sticky;top:0;z-index:10;background:#07111f;padding:8px 0">
-<button class="btn primary" data-tab="prompts">1 · Prompts</button><button class="btn" data-tab="assets">2 · Assets</button><button class="btn" data-tab="build">3 · Build</button><button class="btn" data-tab="timeline">4 · Timeline</button><button class="btn" data-tab="export">5 · Export</button>
+<button class="btn" style="background:#7c3aed" data-tab="aigenerate">✨ AI Generate</button><button class="btn primary" data-tab="prompts">1 · Prompts</button><button class="btn" data-tab="assets">2 · Assets</button><button class="btn" data-tab="build">3 · Build</button><button class="btn" data-tab="timeline">4 · Timeline</button><button class="btn" data-tab="export">5 · Export</button><button class="btn" data-tab="aikeys">⚙ AI Keys</button>
 </nav>
+<!-- ══ V5.37 AI GENERATE EVERYTHING ══ -->
+<section class="card" data-page="aigenerate">
+<h3>✨ AI Generate Everything — V5.37</h3>
+<p class="small">Type your story. AI writes the script, generates character & background images, voices every line, and adds music — all from free models. When one runs out it switches automatically.</p>
+<div style="margin-bottom:8px">
+  <textarea id="aiStoryPrompt" style="min-height:100px" placeholder="A young samurai named Ryu discovers a hidden village in the mountains. The village elder warns him of an ancient curse. Ryu must choose between his mission and saving the village..."></textarea>
+</div>
+<div class="row" style="margin-bottom:10px">
+  <button id="aiGenerateBtn" class="btn" style="background:#7c3aed;font-size:14px">✨ Generate Everything</button>
+  <button id="aiStatusToggle" class="btn small">Provider Status</button>
+  <span id="aiGenerateSpinner" class="small" style="display:none">⏳ Working...</span>
+</div>
+<div id="aiProviderStatus" style="display:none;margin-bottom:10px">
+  <div class="small" style="margin-bottom:4px;color:#fbbf24">Provider availability (green = ready, grey = needs key in ⚙ AI Keys)</div>
+  <div id="aiStatusGrid" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:11px"></div>
+</div>
+<div id="aiLog" class="scroll" style="background:#0b1220;border-radius:10px;padding:8px;font-size:11px;color:#94a3b8;min-height:40px;max-height:140px;display:none"></div>
+<div id="aiResults" style="margin-top:10px"></div>
+</section>
+
+<!-- ══ V5.37 AI KEYS SETTINGS ══ -->
+<section class="card" data-page="aikeys">
+<h3>⚙ AI API Keys — V5.37</h3>
+<p class="small">Paste your free API keys. All are optional — the app works with zero keys using Pollinations (images) and Web Speech (voice). Keys unlock better quality models.</p>
+<div style="display:grid;gap:10px;margin-top:10px">
+
+  <div class="card" style="padding:10px">
+    <div style="font-size:12px;font-weight:700;color:#a78bfa;margin-bottom:6px">🎨 Image Generation</div>
+    <div class="small" style="margin-bottom:6px">Pollinations.ai — <span class="ok">FREE, no key needed</span> (always works)<br>
+    Hugging Face — free tier, 500 requests/day</div>
+    <div class="row"><span style="font-size:11px;width:120px;color:#94a3b8">Hugging Face key</span><input type="password" id="key_hf_key" placeholder="hf_..." style="flex:1;max-width:none"><button class="btn small" onclick="saveKey('hf_key')">Save</button></div>
+  </div>
+
+  <div class="card" style="padding:10px">
+    <div style="font-size:12px;font-weight:700;color:#34d399;margin-bottom:6px">📝 Script / Story AI</div>
+    <div class="small" style="margin-bottom:6px">Tries in order: Gemini → OpenAI → Mistral → Groq → Cohere</div>
+    <div class="row" style="margin-bottom:6px"><span style="font-size:11px;width:120px;color:#94a3b8">Gemini (Google)</span><input type="password" id="key_gemini_key" placeholder="AIza..." style="flex:1;max-width:none"><button class="btn small" onclick="saveKey('gemini_key')">Save</button></div>
+    <div class="small" style="margin-bottom:4px;color:#fbbf24">Get free key: <a href="https://aistudio.google.com/apikey" target="_blank" style="color:#60a5fa">aistudio.google.com/apikey</a></div>
+    <div class="row" style="margin-bottom:6px"><span style="font-size:11px;width:120px;color:#94a3b8">OpenAI</span><input type="password" id="key_openai_key" placeholder="sk-..." style="flex:1;max-width:none"><button class="btn small" onclick="saveKey('openai_key')">Save</button></div>
+    <div class="row" style="margin-bottom:6px"><span style="font-size:11px;width:120px;color:#94a3b8">Mistral</span><input type="password" id="key_mistral_key" placeholder="..." style="flex:1;max-width:none"><button class="btn small" onclick="saveKey('mistral_key')">Save</button></div>
+    <div class="row" style="margin-bottom:6px"><span style="font-size:11px;width:120px;color:#94a3b8">Groq (Llama 3)</span><input type="password" id="key_groq_key" placeholder="gsk_..." style="flex:1;max-width:none"><button class="btn small" onclick="saveKey('groq_key')">Save</button></div>
+    <div class="row"><span style="font-size:11px;width:120px;color:#94a3b8">Cohere</span><input type="password" id="key_cohere_key" placeholder="..." style="flex:1;max-width:none"><button class="btn small" onclick="saveKey('cohere_key')">Save</button></div>
+  </div>
+
+  <div class="card" style="padding:10px">
+    <div style="font-size:12px;font-weight:700;color:#fbbf24;margin-bottom:6px">🎤 Voice / TTS</div>
+    <div class="small" style="margin-bottom:6px">Web Speech API — <span class="ok">FREE, no key needed</span> (device voice)<br>ElevenLabs — 10,000 chars/month free<br>OpenAI TTS — uses same key as above</div>
+    <div class="row"><span style="font-size:11px;width:120px;color:#94a3b8">ElevenLabs</span><input type="password" id="key_elevenlabs_key" placeholder="..." style="flex:1;max-width:none"><button class="btn small" onclick="saveKey('elevenlabs_key')">Save</button></div>
+  </div>
+
+  <div class="card" style="padding:10px">
+    <div style="font-size:12px;font-weight:700;color:#f472b6;margin-bottom:6px">🎵 Background Music</div>
+    <div class="small" style="margin-bottom:6px">Mubert — free tier available<br>Beatoven — free tier available</div>
+    <div class="row" style="margin-bottom:6px"><span style="font-size:11px;width:120px;color:#94a3b8">Mubert</span><input type="password" id="key_mubert_key" placeholder="..." style="flex:1;max-width:none"><button class="btn small" onclick="saveKey('mubert_key')">Save</button></div>
+    <div class="row"><span style="font-size:11px;width:120px;color:#94a3b8">Beatoven</span><input type="password" id="key_beatoven_key" placeholder="..." style="flex:1;max-width:none"><button class="btn small" onclick="saveKey('beatoven_key')">Save</button></div>
+  </div>
+
+  <div class="row"><button class="btn green" onclick="loadSavedKeys()">↺ Reload saved keys</button><span id="keysSavedMsg" class="small" style="display:none;color:#34d399">✓ Saved</span></div>
+</div>
+</section>
+
 <section class="card" data-page="prompts"><h3>Story-to-asset planner</h3>
 <p class="small">Describe the film. V5 creates a checklist and copy-ready prompts for backgrounds, props, character turnarounds and hand gestures. Image generation remains external/local; this planner does not call a paid API.</p>
 <label class="small">Story idea</label><textarea id="storyIdea" rows="4" placeholder="A young explorer finds a glowing seed in an abandoned city..."></textarea>
@@ -1273,4 +1334,139 @@ document.querySelectorAll('#v5nav [data-tab]').forEach(btn=>{
     if(tab==='assets'){populateTurnaroundChars();populateExprChar();}
   });
 });
-</script></body></html>
+
+// ── V5.37 AI GENERATE EVERYTHING ─────────────────────────────────────────
+
+// Key management
+function saveKey(id) {
+  const inp = $('key_' + id);
+  if (!inp) return;
+  const val = inp.value.trim();
+  if (!val) return;
+  window.StudioAI.saveKeys({ [id]: val });
+  const msg = $('keysSavedMsg');
+  if (msg) { msg.style.display = 'inline'; setTimeout(() => msg.style.display = 'none', 2000); }
+}
+
+function loadSavedKeys() {
+  const keys = window.StudioAI ? window.StudioAI.getKeys() : {};
+  Object.entries(keys).forEach(([k, v]) => {
+    const inp = $('key_' + k);
+    if (inp && v) inp.value = '••••••••';
+  });
+}
+
+function renderProviderStatus() {
+  const grid = $('aiStatusGrid');
+  if (!grid || !window.StudioAI) return;
+  const st = window.StudioAI.status();
+  const sections = [
+    { label: '🎨 Images', list: st.image },
+    { label: '📝 Script', list: st.text },
+    { label: '🎤 Voice',  list: st.voice },
+    { label: '🎵 Music',  list: st.music }
+  ];
+  grid.innerHTML = sections.map(s =>
+    `<div><div style="color:#fbbf24;font-weight:700;margin-bottom:3px">${s.label}</div>` +
+    s.list.map(p => `<div style="color:${p.ready?'#34d399':'#475569'}">● ${p.name}</div>`).join('') +
+    '</div>'
+  ).join('');
+}
+
+function aiLog(msg) {
+  const box = $('aiLog');
+  if (!box) return;
+  box.style.display = 'block';
+  box.innerHTML += `<div>${msg}</div>`;
+  box.scrollTop = box.scrollHeight;
+}
+
+function renderAiScene(sc) {
+  const container = $('aiResults');
+  if (!container) return;
+  const div = document.createElement('div');
+  div.className = 'card';
+  div.style.marginBottom = '8px';
+  div.innerHTML = `
+    <div style="font-size:13px;font-weight:700;margin-bottom:6px">🎬 ${sc.id || 'Scene'} — ${sc.setting || ''}</div>
+    ${sc.backgroundUrl ? `<img src="${sc.backgroundUrl}" style="width:100%;border-radius:10px;margin-bottom:8px;max-height:160px;object-fit:cover">` : ''}
+    <div style="font-size:11px;color:#94a3b8;margin-bottom:6px">${sc.action || ''}</div>
+    ${(sc.voices || sc.dialogue || []).map(dl => `
+      <div style="margin-bottom:6px;background:#ffffff08;border-radius:8px;padding:6px">
+        <div style="font-size:11px;font-weight:700;color:#fbbf24">${dl.character}</div>
+        <div style="font-size:12px;color:#cbd5e1">"${dl.line}"</div>
+        ${dl.audioUrl ? `<audio controls src="${dl.audioUrl}" style="width:100%;margin-top:4px;height:28px"></audio>` : '<div style="font-size:10px;color:#475569;margin-top:2px">🔇 No audio (add key in ⚙ AI Keys)</div>'}
+      </div>`).join('')}
+  `;
+  container.appendChild(div);
+}
+
+if ($('aiGenerateBtn')) {
+  $('aiGenerateBtn').onclick = async () => {
+    const prompt = $('aiStoryPrompt').value.trim();
+    if (!prompt) { alert('Enter a story prompt first.'); return; }
+    if (!window.StudioAI) { alert('AI providers not loaded.'); return; }
+
+    $('aiResults').innerHTML = '';
+    $('aiLog').innerHTML = '';
+    $('aiLog').style.display = 'block';
+    $('aiGenerateSpinner').style.display = 'inline';
+    $('aiGenerateBtn').disabled = true;
+
+    try {
+      const output = await window.StudioAI.generateAll(
+        prompt,
+        msg => aiLog(msg),
+        sc => renderAiScene(sc)
+      );
+
+      // Show title
+      const titleDiv = document.createElement('div');
+      titleDiv.style.cssText = 'font-size:18px;font-weight:700;color:#a78bfa;margin-bottom:12px;text-align:center';
+      titleDiv.textContent = '🎌 ' + (output.title || 'Generated Film');
+      $('aiResults').prepend(titleDiv);
+
+      // Show character images
+      if (output.characters && Object.keys(output.characters).length) {
+        const charDiv = document.createElement('div');
+        charDiv.className = 'assets';
+        charDiv.style.marginBottom = '10px';
+        Object.values(output.characters).forEach(ch => {
+          charDiv.innerHTML += `<div class="asset">
+            ${ch.imageUrl ? `<img src="${ch.imageUrl}" alt="${ch.name}">` : '<div class="snd">👤</div>'}
+            <div style="font-weight:700">${ch.name}</div>
+            <div style="color:#94a3b8">${ch.role || ''}</div>
+          </div>`;
+        });
+        $('aiResults').prepend(charDiv);
+        $('aiResults').prepend(titleDiv);
+      }
+
+      if (output.musicUrl) {
+        const mDiv = document.createElement('div');
+        mDiv.className = 'card';
+        mDiv.innerHTML = `<div style="font-size:12px;font-weight:700;margin-bottom:4px">🎵 Background Music</div><audio controls src="${output.musicUrl}" style="width:100%;height:32px"></audio>`;
+        $('aiResults').appendChild(mDiv);
+      }
+
+      aiLog('✅ All done!');
+    } catch (e) {
+      aiLog('❌ Error: ' + e.message);
+    } finally {
+      $('aiGenerateSpinner').style.display = 'none';
+      $('aiGenerateBtn').disabled = false;
+    }
+  };
+}
+
+if ($('aiStatusToggle')) {
+  $('aiStatusToggle').onclick = () => {
+    const box = $('aiProviderStatus');
+    box.style.display = box.style.display === 'none' ? 'block' : 'none';
+    if (box.style.display === 'block') renderProviderStatus();
+  };
+}
+
+// Load saved keys on startup
+if (window.StudioAI) loadSavedKeys();
+</script><script src="ai-providers.js"></script></body></html>
