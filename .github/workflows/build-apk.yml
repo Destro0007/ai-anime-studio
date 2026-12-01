@@ -189,12 +189,9 @@ jobs:
 
       - name: Build APK
         working-directory: android
-        env:
-          ANDROID_HOME: ${{ env.ANDROID_SDK_ROOT }}
         run: |
-          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT"
-          echo "ANDROID_HOME=$ANDROID_HOME"
-          ./gradlew assembleDebug --no-daemon --stacktrace
+          echo "sdk.dir=${ANDROID_SDK_ROOT}" > local.properties
+          ./gradlew assembleDebug --no-daemon
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
