@@ -13,10 +13,19 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           java-version: '17'
           distribution: 'temurin'
+
+      - name: Cache Gradle dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('**/*.gradle*') }}
+          restore-keys: gradle-
 
       - name: Create Android project structure
         run: |
@@ -198,12 +207,26 @@ jobs:
         working-directory: android
         run: |
           echo "sdk.dir=${ANDROID_SDK_ROOT}" > local.properties
-          printf "android.useAndroidX=true\nandroid.enableJetifier=true\n" > gradle.properties
-          ./gradlew assembleDebug --no-daemon
+          printf "android.useAndroidX=true\nandroid.enableJetifier=true\norg.gradle.daemon=false\norg.gradle.parallel=false\n" > gradle.properties
+          for i in 1 2 3; do
+            ./gradlew assembleDebug --no-daemon --max-workers=2 && break
+            echo "Attempt $i failed, retrying in 15s..."
+            sleep 15
+          done
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: AI-Anime-Studio-V5.66
+          path: android/app/src/main/assets/../../../build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload APK (alt path)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: AI-Anime-Studio-V5.66-debug
           path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: ignore
           retention-days: 30
