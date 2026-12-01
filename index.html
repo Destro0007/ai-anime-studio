@@ -552,16 +552,21 @@ function initSeries() {
   localStorage.setItem(SERIES_KEY, JSON.stringify(_series));
 
   // Push to SeriesMemory if available
-  if (window.SeriesMemory) {
-    SeriesMemory.set('seriesTitle', title);
-    SeriesMemory.set('genre', genre);
-    SeriesMemory.set('setting', setting);
-    // Parse characters
-    chars.split('\n').filter(Boolean).forEach(line => {
-      const [name, ...rest] = line.split(',');
-      if (name) SeriesMemory.addCharacter({ name: name.trim(), description: rest.join(',').trim() });
-    });
-  }
+  try {
+    if (window.SeriesMemory) {
+      if (typeof SeriesMemory.set === 'function') {
+        SeriesMemory.set('seriesTitle', title);
+        SeriesMemory.set('genre', genre);
+        SeriesMemory.set('setting', setting);
+      }
+      if (typeof SeriesMemory.addCharacter === 'function') {
+        chars.split('\n').filter(Boolean).forEach(line => {
+          const [name, ...rest] = line.split(',');
+          if (name) SeriesMemory.addCharacter({ name: name.trim(), description: rest.join(',').trim() });
+        });
+      }
+    }
+  } catch(e) { console.warn('SeriesMemory init error (non-fatal):', e.message); }
   showSeriesInfo();
   toast('✅ Series saved!');
 }
@@ -867,7 +872,8 @@ function speakEpisode() {
   let si = 0;
   const nextScene = () => {
     if (si >= scenes.length) { toast('🎙 Playback complete'); return; }
-    VoiceDirector.speakScene(scenes[si++], null, nextScene);
+    try { VoiceDirector.speakScene(scenes[si++], null, nextScene); }
+    catch(e) { console.warn('speakScene error:', e); nextScene(); }
   };
   speechSynthesis.cancel();
   nextScene();
@@ -996,7 +1002,7 @@ function refreshBible() {
 function refreshCast() {
   const el = document.getElementById('castContent');
   if (!window.VoiceDirector) return;
-  const casts = VoiceDirector.getAllCasts();
+  const casts = typeof VoiceDirector.getAllCasts === 'function' ? VoiceDirector.getAllCasts() : {};
   const names = Object.keys(casts);
   if (names.length === 0) {
     el.innerHTML = `
