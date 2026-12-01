@@ -18,10 +18,7 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Create Android project
+      - name: Create Android project structure
         run: |
           mkdir -p android/app/src/main/assets
           mkdir -p android/app/src/main/java/com/destro0007/aianime
@@ -29,41 +26,30 @@ jobs:
           mkdir -p android/app/src/main/res/mipmap-hdpi
           mkdir -p android/gradle/wrapper
 
-          # Copy all studio files into assets
           cp index.html studio.js rig.js rig-engine.js asset-pipeline.js \
              service-worker.js manifest.webmanifest icon.svg \
              android/app/src/main/assets/
 
-      - name: Write Android source files
+      - name: Write Gradle files
         run: |
-          # settings.gradle
           cat > android/settings.gradle << 'EOF'
           pluginManagement {
-              repositories {
-                  google()
-                  mavenCentral()
-                  gradlePluginPortal()
-              }
+              repositories { google(); mavenCentral(); gradlePluginPortal() }
           }
           dependencyResolutionManagement {
               repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-              repositories {
-                  google()
-                  mavenCentral()
-              }
+              repositories { google(); mavenCentral() }
           }
           rootProject.name = "AIAnimeStudio"
           include ':app'
           EOF
 
-          # build.gradle (root)
           cat > android/build.gradle << 'EOF'
           plugins {
               id 'com.android.application' version '8.2.2' apply false
           }
           EOF
 
-          # app/build.gradle
           cat > android/app/build.gradle << 'EOF'
           plugins {
               id 'com.android.application'
@@ -79,9 +65,7 @@ jobs:
                   versionName "5.36"
               }
               buildTypes {
-                  release {
-                      minifyEnabled false
-                  }
+                  debug { }
               }
               compileOptions {
                   sourceCompatibility JavaVersion.VERSION_17
@@ -93,7 +77,6 @@ jobs:
           }
           EOF
 
-          # gradle wrapper
           cat > android/gradle/wrapper/gradle-wrapper.properties << 'EOF'
           distributionBase=GRADLE_USER_HOME
           distributionPath=wrapper/dists
@@ -102,13 +85,13 @@ jobs:
           zipStorePath=wrapper/dists
           EOF
 
-          # gradlew
-          cp $(which gradle || true) android/gradlew 2>/dev/null || true
-          curl -sL https://raw.githubusercontent.com/gradle/gradle/v8.6.0/gradlew \
-               -o android/gradlew 2>/dev/null || true
+          # Download official gradlew from gradle releases
+          curl -sL "https://raw.githubusercontent.com/gradle/gradle/v8.6.0/gradlew" \
+               -o android/gradlew
           chmod +x android/gradlew
 
-          # AndroidManifest.xml
+      - name: Write Android source files
+        run: |
           cat > android/app/src/main/AndroidManifest.xml << 'EOF'
           <?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
@@ -135,7 +118,6 @@ jobs:
           </manifest>
           EOF
 
-          # MainActivity.java
           cat > android/app/src/main/java/com/destro0007/aianime/MainActivity.java << 'EOF'
           package com.destro0007.aianime;
 
@@ -154,18 +136,14 @@ jobs:
               protected void onCreate(Bundle savedInstanceState) {
                   super.onCreate(savedInstanceState);
                   getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-
                   webView = new WebView(this);
                   setContentView(webView);
-
                   WebSettings s = webView.getSettings();
                   s.setJavaScriptEnabled(true);
                   s.setDomStorageEnabled(true);
                   s.setAllowFileAccessFromFileURLs(true);
                   s.setAllowUniversalAccessFromFileURLs(true);
                   s.setMediaPlaybackRequiresUserGesture(false);
-                  s.setCacheMode(WebSettings.LOAD_DEFAULT);
-
                   webView.setWebChromeClient(new WebChromeClient());
                   webView.setWebViewClient(new WebViewClient());
                   webView.loadUrl("file:///android_asset/index.html");
@@ -179,7 +157,6 @@ jobs:
           }
           EOF
 
-          # strings.xml
           cat > android/app/src/main/res/values/strings.xml << 'EOF'
           <?xml version="1.0" encoding="utf-8"?>
           <resources>
@@ -187,42 +164,31 @@ jobs:
           </resources>
           EOF
 
-          # ic_launcher placeholder (simple colored PNG via Python)
-          python3 - << 'PYEOF'
+          python3 -c "
           import struct, zlib, os
-
           def make_png(size, r, g, b):
               def chunk(tag, data):
                   c = zlib.crc32(tag + data) & 0xffffffff
                   return struct.pack('>I', len(data)) + tag + data + struct.pack('>I', c)
               ihdr = struct.pack('>IIBBBBB', size, size, 8, 2, 0, 0, 0)
               raw = b''.join(b'\x00' + bytes([r,g,b]*size) for _ in range(size))
-              idat = zlib.compress(raw)
-              return b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR',ihdr) + chunk(b'IDAT',idat) + chunk(b'IEND',b'')
+              return b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR',ihdr) + chunk(b'IDAT',zlib.compress(raw)) + chunk(b'IEND',b'')
+          open('android/app/src/main/res/mipmap-hdpi/ic_launcher.png','wb').write(make_png(72,102,51,153))
+          "
 
-          png = make_png(72, 102, 51, 153)  # purple
-          os.makedirs('android/app/src/main/res/mipmap-hdpi', exist_ok=True)
-          open('android/app/src/main/res/mipmap-hdpi/ic_launcher.png','wb').write(png)
-          PYEOF
-
-      - name: Setup Gradle wrapper properly
-        working-directory: android
+      - name: Accept Android SDK licenses & install build tools
         run: |
-          mkdir -p gradle/wrapper
-          cat > gradle/wrapper/gradle-wrapper.properties << 'EOF'
-          distributionBase=GRADLE_USER_HOME
-          distributionPath=wrapper/dists
-          distributionUrl=https\://services.gradle.org/distributions/gradle-8.6-bin.zip
-          zipStoreBase=GRADLE_USER_HOME
-          zipStorePath=wrapper/dists
-          EOF
-          # Download real gradlew
-          wget -q https://raw.githubusercontent.com/gradle/gradle/v8.6.0/gradlew -O gradlew
-          chmod +x gradlew
+          yes | $ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager --licenses || true
+          $ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager \
+            "platform-tools" \
+            "platforms;android-34" \
+            "build-tools;34.0.0"
 
       - name: Build APK
         working-directory: android
-        run: ./gradlew assembleDebug --no-daemon --stacktrace
+        env:
+          ANDROID_HOME: ${{ env.ANDROID_SDK_ROOT }}
+        run: ./gradlew assembleDebug --no-daemon
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
