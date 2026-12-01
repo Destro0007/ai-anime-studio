@@ -285,6 +285,12 @@ async function tryChain(providers, method, args, onProgress) {
 
 const AI = {
 
+  // Raw text generation — calls provider directly with your prompt (no wrapping)
+  async generateText(prompt, onProgress) {
+    const { result, provider } = await tryChain(TEXT_PROVIDERS, 'generate', [prompt], onProgress);
+    return { text: result, provider };
+  },
+
   // Generate image for a scene/character description
   async generateImage(prompt, onProgress) {
     return tryChain(IMAGE_PROVIDERS, 'generate', [prompt], onProgress);

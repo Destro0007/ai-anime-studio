@@ -45,11 +45,26 @@ const EpisodeEngine = {
     // ── STEP 2: Generate script via AI ───────────────────────────────────
     cb.onLog('📝 Writing episode script...');
     cb.onProgress(5);
-    const scriptPrompt = Mem.buildEpisodePrompt(userHint);
+    // Build a compact prompt to avoid timeouts on mobile
+    const epNum2 = Mem.getEpisodeCount() + 1;
+    const compactPrompt = `Write episode ${epNum2} of anime "${db.title || seriesTitle}".
+Genre: ${db.genre || genre || 'action adventure'}. Setting: ${db.setting || setting || 'fantasy world'}.
+${userHint ? 'Direction: ' + userHint : 'Continue story naturally, raise stakes.'}
+Return ONLY valid JSON (no markdown):
+{"title":"ep title","oneLineSummary":"1 sentence","cliffhanger":"hook","scenes":[{"id":"scene_1","setting":"place","mood":"tense","characters":["Name"],"dialogue":[{"character":"Name","line":"text"}],"action":"what happens","backgroundType":"night-city"}]}
+Include 3-5 scenes. Keep each dialogue to 1-2 lines.`;
     let episodeData;
     try {
-      const { data, provider } = await AI.generateScript(scriptPrompt, cb.onLog);
-      episodeData = data;
+      let raw, provider;
+      if (typeof AI.generateText === 'function') {
+        const r = await AI.generateText(compactPrompt, cb.onLog);
+        raw = r.text; provider = r.provider;
+      } else {
+        const r = await AI.generateScript(compactPrompt, cb.onLog);
+        raw = JSON.stringify(r.data); provider = r.provider;
+      }
+      const clean = raw.replace(/```json\n?/g,'').replace(/```\n?/g,'').trim();
+      episodeData = JSON.parse(clean);
       cb.onLog(`✓ Script from ${provider}: "${episodeData.title}" — ${(episodeData.scenes||[]).length} scenes`);
     } catch(e) {
       cb.onError('Script generation failed: ' + e.message);

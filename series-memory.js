@@ -211,48 +211,13 @@ const Memory = {
     const epNum = db.episodes.length + 1;
     const context = Memory.buildContext();
 
-    return `You are the writer and director of an anime series.
-
-${context}
-
-NOW WRITE EPISODE ${epNum}${userHint ? ` with this direction: "${userHint}"` : ' (continue the story naturally)'}.
-
-Return ONLY valid JSON, no markdown, in this exact format:
-{
-  "episodeNumber": ${epNum},
-  "title": "Episode title",
-  "oneLineSummary": "One sentence summary",
-  "summary": "2-3 sentence summary of what happens",
-  "keyEvents": ["event 1", "event 2", "event 3"],
-  "cliffhanger": "How episode ends / hook for next episode",
-  "nextEpisodeHints": ["possible direction 1", "possible direction 2"],
-  "worldStateChanges": {"key": "new value"},
-  "newThreads": ["new plot thread description"],
-  "resolvedThreads": [],
-  "characterUpdates": [
-    {"id": "char_id", "mood": "new mood", "location": "new location", "arc": "updated arc description", "relationships": {}}
-  ],
-  "scenes": [
-    {
-      "id": "scene_1",
-      "setting": "Where this scene takes place",
-      "backgroundType": "night-city OR day-meadow OR indoor-room OR rooftop OR forest OR temple OR school",
-      "mood": "tense OR peaceful OR exciting OR sad OR funny OR dramatic",
-      "characters": ["character names present"],
-      "action": "What physically happens in this scene",
-      "dialogue": [
-        {"character": "Name", "line": "What they say", "emotion": "happy/sad/angry/neutral/surprised"}
-      ],
-      "cameraStyle": "close-up OR wide OR over-shoulder OR dramatic-low-angle",
-      "sfx": ["sound effect 1", "sound effect 2"],
-      "durationSeconds": 150
-    }
-  ]
-}
-
-Make it ${epNum === 1 ? 'a compelling series premiere that establishes the world and characters' : 'build naturally on what came before — reference past events, show character growth'}.
-Target: 8-12 scenes, total ~1800 seconds (30 minutes).
-Genre: ${db.genre || 'anime action/adventure'}.`;
+    return `Write episode ${epNum} of anime series "${db.title}".
+Genre: ${db.genre||'anime adventure'}. Setting: ${db.setting||'fantasy world'}.
+${userHint ? 'Direction: '+userHint : (epNum===1?'Series premiere — establish world and characters.':'Continue naturally, raise stakes.')}
+${context.slice(0,400)}
+Return ONLY valid JSON (no markdown):
+{"title":"title","oneLineSummary":"1 line","cliffhanger":"hook","scenes":[{"id":"scene_1","setting":"place","mood":"tense","characters":["Name"],"dialogue":[{"character":"Name","line":"text"}],"action":"what happens","backgroundType":"night-city"}]}
+3-5 scenes max.`;
   }
 };
 
