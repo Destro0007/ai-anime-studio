@@ -401,6 +401,13 @@ Story: ${storyPrompt}`;
     return output;
   },
 
+  // ── PLAIN TEXT GENERATION (for Story Bible, Continuity Guard etc.) ───────
+  // Returns a plain string, not structured JSON
+  async _textGenerate(prompt) {
+    const { result } = await tryChain(TEXT_PROVIDERS, 'generate', [prompt], null);
+    return result;
+  },
+
   // ── SETTINGS ─────────────────────────────────────────────────────────────
   getKeys() { return getCfg(); },
   saveKeys(keys) { saveCfg({ ...getCfg(), ...keys }); },

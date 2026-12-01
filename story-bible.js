@@ -44,6 +44,13 @@ const StoryBible = {
     const AI = root.StudioAI;
     if (!AI) throw new Error('StudioAI not loaded');
 
+    // Check if any text AI key is configured
+    const status = AI.status ? AI.status() : null;
+    const hasTextKey = status?.text?.some(p => p.ready);
+    if (status && !hasTextKey) {
+      throw new Error('No AI key configured. Go to ⚙ AI Keys tab and add a free Gemini API key from aistudio.google.com');
+    }
+
     // Pull in series memory context if available
     let memContext = '';
     if (root.SeriesMemory) {
@@ -64,6 +71,24 @@ const StoryBible = {
 
     const totalSections = SECTIONS.length;
 
+    // Helper: generate plain text (not JSON script)
+    async function genText(prompt) {
+      // Try the raw text providers directly
+      if (AI._textGenerate) return AI._textGenerate(prompt);
+      // Fallback: use generateScript but extract raw text
+      const result = await AI.generateScript(prompt, () => {});
+      // generateScript returns {data, provider} — extract readable text
+      if (result && typeof result === 'object' && result.data) {
+        const d = result.data;
+        if (typeof d === 'string') return d;
+        if (d.raw) return d.raw;
+        // Convert JSON data back to readable text
+        return JSON.stringify(d, null, 2);
+      }
+      if (typeof result === 'string') return result;
+      return JSON.stringify(result);
+    }
+
     for (let i = 0; i < SECTIONS.length; i++) {
       const sec = SECTIONS[i];
       const pct = Math.round(10 + (i / totalSections) * 80);
@@ -82,7 +107,7 @@ Write detailed, vivid, specific content (not generic). Make it feel like a real 
 Write 150-250 words. Plain text, no markdown headers, just the content.`;
 
       try {
-        const content = await AI.generateScript(prompt, () => {});
+        const content = await genText(prompt);
         bible.sections[sec.id] = typeof content === 'string' ? content : JSON.stringify(content);
       } catch(e) {
         bible.sections[sec.id] = `[Could not generate ${sec.title}: ${e.message}]`;

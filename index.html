@@ -2082,11 +2082,24 @@ function wireNewFeatures() {
 async function generateBible() {
   const idea  = document.getElementById('biblePremiereInput')?.value?.trim();
   if (!idea) { alert('Enter your series premise first'); return; }
+
+  // Check AI key before starting
+  if (window.StudioAI) {
+    const st = StudioAI.status();
+    const hasKey = st.text && st.text.some(p => p.ready);
+    if (!hasKey) {
+      alert('⚠️ No AI key found!\n\nTo generate the Story Bible:\n1. Tap the ⚙ AI Keys tab at the top\n2. Add your free Gemini key from aistudio.google.com\n3. Come back here and tap Generate again');
+      return;
+    }
+  }
+
   const prog  = document.getElementById('bibleProgress');
   const bar   = document.getElementById('bibleProgressBar');
   const fill  = document.getElementById('bibleFill');
-  if (prog) prog.style.display = 'block';
+  const btn   = document.querySelector('[onclick="generateBible()"]');
+  if (prog) { prog.style.display = 'block'; prog.textContent = 'Starting...'; }
   if (bar)  bar.style.display  = 'block';
+  if (btn)  { btn.disabled = true; btn.textContent = '⏳ Generating...'; }
   try {
     await StoryBible.generate(idea, (pct, msg) => {
       if (prog) prog.textContent = `[${pct||0}%] ${msg}`;
@@ -2094,7 +2107,14 @@ async function generateBible() {
     });
     document.getElementById('storyBiblePanel').innerHTML = StoryBible.buildHTML();
   } catch(e) {
-    alert('Bible error: ' + e.message);
+    if (prog) prog.textContent = '❌ ' + e.message;
+    if (e.message.includes('No AI key')) {
+      alert('⚠️ ' + e.message);
+    } else {
+      alert('Bible generation failed: ' + e.message);
+    }
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '📖 Generate Story Bible (all 7 sections)'; }
   }
 }
 
