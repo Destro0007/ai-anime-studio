@@ -1,0 +1,14 @@
+const assert = require('node:assert/strict');
+const A = require('../asset-pipeline.js').AssetPipeline;
+const far = A.classify('BG_LIVING_ROOM_360_FAR_EQUIRECT.png');
+assert.equal(far.type, 'background360');
+assert.equal(far.layer, 'far');
+assert.equal(far.projection, 'equirectangular');
+assert.equal(far.alphaOverlay, true);
+assert.equal(far.parallax, 0.25);
+const mid = A.classify('BG_LIVING_ROOM_360_MID_EQUIRECT.png');
+assert.equal(mid.parallax, 0.55);
+const base = A.classify('BG_LIVING_ROOM_360_EQUIRECT.png');
+assert.equal(base.alphaOverlay, undefined);
+assert.equal(base.parallax, 1);
+console.log('PASS: 360° transparent depth panorama asset classification');
