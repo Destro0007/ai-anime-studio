@@ -191,6 +191,7 @@ jobs:
         working-directory: android
         run: |
           echo "sdk.dir=${ANDROID_SDK_ROOT}" > local.properties
+          printf "android.useAndroidX=true\nandroid.enableJetifier=true\n" > gradle.properties
           ./gradlew assembleDebug --no-daemon
 
       - name: Upload APK
