@@ -1467,6 +1467,74 @@ if ($('aiStatusToggle')) {
   };
 }
 
-// Load saved keys on startup
-if (window.StudioAI) loadSavedKeys();
-</script><script src="ai-providers.js"></script></body></html>
+// Load saved keys on startup — runs after ai-providers.js is ready
+document.addEventListener('DOMContentLoaded', () => {
+  if (window.StudioAI) loadSavedKeys();
+});
+</script><script src="ai-providers.js"></script>
+<script>
+// Wire AI button AFTER ai-providers.js has loaded
+(function waitForAI(tries) {
+  if (window.StudioAI) {
+    loadSavedKeys();
+    const btn = document.getElementById('aiGenerateBtn');
+    if (btn && !btn._wired) {
+      btn._wired = true;
+      btn.onclick = async () => {
+        const prompt = document.getElementById('aiStoryPrompt').value.trim();
+        if (!prompt) { alert('Enter a story prompt first.'); return; }
+        const results = document.getElementById('aiResults');
+        const logBox  = document.getElementById('aiLog');
+        const spinner = document.getElementById('aiGenerateSpinner');
+        results.innerHTML = '';
+        logBox.innerHTML  = '';
+        logBox.style.display = 'block';
+        spinner.style.display = 'inline';
+        btn.disabled = true;
+        btn.textContent = '⏳ Generating...';
+        try {
+          const output = await window.StudioAI.generateAll(
+            prompt,
+            msg => { logBox.innerHTML += '<div>' + msg + '</div>'; logBox.scrollTop = logBox.scrollHeight; },
+            sc  => renderAiScene(sc)
+          );
+          const titleDiv = document.createElement('div');
+          titleDiv.style.cssText = 'font-size:18px;font-weight:700;color:#a78bfa;margin:10px 0;text-align:center';
+          titleDiv.textContent = '🎌 ' + (output.title || 'Generated Film');
+          results.prepend(titleDiv);
+          if (output.characters && Object.keys(output.characters).length) {
+            const charDiv = document.createElement('div');
+            charDiv.className = 'assets';
+            charDiv.style.marginBottom = '10px';
+            Object.values(output.characters).forEach(ch => {
+              charDiv.innerHTML += '<div class="asset">' +
+                (ch.imageUrl ? '<img src="'+ch.imageUrl+'" alt="'+ch.name+'">' : '<div class="snd">👤</div>') +
+                '<div style="font-weight:700">'+ch.name+'</div>' +
+                '<div style="color:#94a3b8">'+(ch.role||'')+'</div></div>';
+            });
+            results.prepend(charDiv);
+            results.prepend(titleDiv);
+          }
+          if (output.musicUrl) {
+            const mDiv = document.createElement('div');
+            mDiv.className = 'card';
+            mDiv.style.marginTop = '8px';
+            mDiv.innerHTML = '<div style="font-size:12px;font-weight:700;margin-bottom:4px">🎵 Music</div><audio controls src="'+output.musicUrl+'" style="width:100%;height:32px"></audio>';
+            results.appendChild(mDiv);
+          }
+          logBox.innerHTML += '<div style="color:#34d399">✅ Done!</div>';
+        } catch(e) {
+          logBox.innerHTML += '<div style="color:#f87171">❌ ' + e.message + '</div>';
+        } finally {
+          spinner.style.display = 'none';
+          btn.disabled = false;
+          btn.textContent = '✨ Generate Everything';
+        }
+      };
+    }
+    return;
+  }
+  if (tries > 0) setTimeout(() => waitForAI(tries - 1), 100);
+  else console.error('StudioAI not loaded');
+})(30);
+</script></body></html>
