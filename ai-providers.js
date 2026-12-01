@@ -80,7 +80,10 @@ const TEXT_PROVIDERS = [
       });
       clearTimeout(timer);
       if (!r.ok) {
-        const errText = await r.text().catch(()=>'');
+        const errText = await Promise.race([
+          r.text().catch(()=>''),
+          new Promise(res => setTimeout(() => res(''), 2000))
+        ]);
         throw new Error(`Gemini ${r.status}: ${errText.slice(0,120)}`);
       }
       const j = await r.json();

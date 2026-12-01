@@ -272,7 +272,7 @@ html,body{background:#0a0a1a;color:#fff;font-family:system-ui,-apple-system,sans
   <div class="drawerSection">Tools</div>
   <button class="drawerBtn" onclick="closeDrawer();showPage('library')">📚 My Episodes</button>
   <button class="drawerBtn" onclick="clearAll()">🗑️ Clear All Data</button>
-  <div style="margin-top:20px;font-size:11px;color:#1e293b">AI Anime Studio V5.67 — Free forever</div>
+  <div style="margin-top:20px;font-size:11px;color:#1e293b">AI Anime Studio V5.68 — Free forever</div>
 </div>
 
 <!-- PAGES -->
@@ -663,24 +663,27 @@ async function generate() {
       let result;
 
       if (window.EpisodeEngine && typeof EpisodeEngine.generateEpisode === 'function') {
-        // Use full engine
-        result = await new Promise((resolve, reject) => {
-          EpisodeEngine.generateEpisode({
-            seriesTitle: _series.title,
-            genre:       _series.genre,
-            setting:     _series.setting,
-            userHint:    hint,
-            characters:  (_series.characters || '').split('\n').filter(Boolean).map(l => {
-              const [name, ...rest] = l.split(',');
-              return { name: name.trim(), description: rest.join(',').trim() };
-            })
-          }, {
-            onLog:      msg => addLog(msg, 'logInfo'),
-            onProgress: (pct) => setProgress(10 + Math.round(pct * 0.85)),
-            onDone:     ep  => resolve(ep),
-            onError:    err => reject(new Error(typeof err === 'string' ? err : JSON.stringify(err)))
-          });
-        });
+        // Use full engine — with 90s safety timeout
+        result = await Promise.race([
+          new Promise((resolve, reject) => {
+            EpisodeEngine.generateEpisode({
+              seriesTitle: _series.title,
+              genre:       _series.genre,
+              setting:     _series.setting,
+              userHint:    hint,
+              characters:  (_series.characters || '').split('\n').filter(Boolean).map(l => {
+                const [name, ...rest] = l.split(',');
+                return { name: name.trim(), description: rest.join(',').trim() };
+              })
+            }, {
+              onLog:      msg => addLog(msg, 'logInfo'),
+              onProgress: (pct) => setProgress(10 + Math.round(pct * 0.85)),
+              onDone:     ep  => resolve(ep),
+              onError:    err => reject(new Error(typeof err === 'string' ? err : JSON.stringify(err)))
+            });
+          }),
+          new Promise((_, reject) => setTimeout(() => reject(new Error('⏰ Took too long — tap again!')), 90000))
+        ]);
 
       } else {
         // Fallback: direct AI call
@@ -719,17 +722,21 @@ Write 3 scenes.`;
 
     } catch(err) {
       const msg = err.message || String(err);
-      addLog('❌ ' + msg, 'logErr');
-      await new Promise(r => setTimeout(r, 1200));
+      // Hide progress FIRST, synchronously
       hideProg();
       btn.disabled = false;
-      // If key error — show key overlay again
-      if (/key|api|401|403|unauthorized|no_key/i.test(msg)) {
+      addLog('❌ ' + msg, 'logErr');
+      // If key error — only trigger key overlay when Gemini truly has no key set
+      // (not when other optional providers report no_key alongside a real Gemini error)
+      const isKeyMissing = /401|403|unauthorized/i.test(msg) ||
+        msg === 'no_key' ||
+        (msg.includes('no_key') && !msg.includes('All providers failed'));
+      if (isKeyMissing) {
         needKey(() => generate(), '⚠️ Your magic key didn\'t work. Get a new free one! 🔑');
       } else {
         // Friendly kid-readable error
-        const friendly = msg.includes('JSON') ? '😅 AI gave a weird answer — tap again!'
-          : msg.includes('fetch') || msg.includes('network') || msg.includes('500') ? '📶 Network hiccup! Check internet and try again.'
+        const friendly = msg.includes('JSON') || msg.includes('parse') ? '😅 AI gave a weird answer — tap again!'
+          : msg.includes('500') || msg.includes('provider') || msg.includes('failed') ? '📶 AI is busy — please tap again in a moment!'
           : msg.includes('timeout') || msg.includes('abort') ? '⏰ AI took too long — tap again!'
           : '😅 Oops! Something went wrong. Tap again!';
         toast(friendly, 5000);

@@ -1,95 +1,71 @@
-# AI Anime Studio — V5.36
+# 🎌 AI Anime Studio V5.68
 
-> Browser-based 2.5D anime film production engine. Canvas renderer, cel animation, full audio pipeline, and phoneme bank synthesis — all in one self-contained JavaScript module.
+**Make your own anime episodes with AI — totally free, forever!**
 
-**Live app:** open `index.html` in any modern browser. No build step, no server needed.
-
----
-
-## Features (V5.10 → V5.36)
-
-| Version | Feature |
-|---------|---------|
-| V5.10 | Expression & yaw blending |
-| V5.11 | Overlay compositor |
-| V5.12 | Lip-sync engine (viseme mapping) |
-| V5.13 | Storyboard planner |
-| V5.14 | Character turnaround rig |
-| V5.15 | Export pipeline (WebM / PNG sequence) |
-| V5.16 | Walk cycle animator |
-| V5.17 | 2.5D parallax camera |
-| V5.18 | Scene transitions |
-| V5.19 | Audio sync markers |
-| V5.20 | Script generator |
-| V5.21 | Asset prompt builder |
-| V5.22 | Prop system |
-| V5.23 | Expression library |
-| V5.24 | Background builder |
-| V5.25 | Multi-track timeline |
-| V5.26 | Chapter / act system |
-| V5.27 | SRT subtitle export |
-| V5.28 | Voice recorder (Web Audio + MediaRecorder) |
-| V5.29 | Advanced lip-sync (amplitude envelope) |
-| V5.30 | Audio mixer (multi-channel gain/pan/mute) |
-| V5.31 | Colour grading (LUT + HSL) |
-| V5.32 | Animation baking (keyframe → flat data) |
-| V5.33 | Crowd system (N-character instances) |
-| V5.34 | Title card generator |
-| V5.35 | WebM merge (MediaSource Extensions) |
-| V5.36 | **Phoneme bank synthesis** (record 41 atoms → stitch any dialogue) |
+Create full anime episodes with scenes, dialogue, and character art using Google's free Gemini AI. So simple a 3rd grader can use it!
 
 ---
 
-## Phoneme Bank (V5.36)
+## 📲 Download & Install
 
-Record a small bank of 41 phoneme sounds once per character voice, then stitch any dialogue line from those atoms — the same recordings reuse across the whole film.
+1. **Download** the APK from the [GitHub Actions page](https://github.com/Destro0007/ai-anime-studio/actions) → click the latest build → download `AI-Anime-Studio-V5.68`
 
-- **ARPAbet** phoneme system (same as CMU Pronouncing Dictionary)
-- 174-word built-in dictionary + G2P fallback for unknown words
-- `textToPhonemes()` → `stitchPlan()` → Web Audio playback
-- Coverage tracker, variant takes (up to ×5 per phoneme), syllabifier
+2. **On your Android phone**, open Settings → Security → turn on **"Install unknown apps"** (or "Allow from this source")
 
----
+3. **Tap the downloaded APK** to install
 
-## File Structure
-
-```
-studio.js              — Main engine (all V5.10–V5.36 functions, IIFE module)
-index.html             — Studio UI (all pages wired to engine)
-rig.js                 — Character rig definitions
-rig-engine.js          — Rig renderer
-asset-pipeline.js      — Asset import/export helpers
-service-worker.js      — Offline PWA cache
-manifest.webmanifest   — PWA manifest
-tests/                 — 34 Node.js test files (one per feature version)
-```
+4. **Open AI Anime Studio** — you're ready! 🎉
 
 ---
 
-## Running Tests
+## 🔑 Get Your Free Magic Key
 
-```bash
-# Run all 34 tests
-for f in tests/*.js; do node "$f" && echo "PASS: $f" || echo "FAIL: $f"; done
+The app needs a **free** Google Gemini API key (takes 30 seconds):
 
-# Run one test
-node tests/v536-phonemebank-test.js
-```
+1. Go to → **https://aistudio.google.com/app/apikey**
+2. Click **"Create API key"**
+3. Copy the key
+4. Paste it into the app when it asks
 
-Tests use Node's built-in `assert/strict` — no dependencies needed.
-
----
-
-## Architecture
-
-- **Renderer:** Canvas 2D, 960×540, 2.5D parallax layers
-- **Animation:** Cel-on-twos (12 fps drawing), interpolated at 30 fps
-- **Audio:** Web Audio API — recorder, mixer, lip-sync, phoneme stitcher
-- **Module:** IIFE pattern, `module.exports` for Node test compat
-- **PWA:** Service worker + manifest for offline use
+> **It's 100% free!** Google gives you millions of free AI requests every month.
 
 ---
 
-## Progress log
+## 🎬 How to Make Your First Episode
 
-Built session by session with Claude Code. Each version adds one production feature and a matching test file that must pass before the next version starts.
+1. **Pick a genre** — Action, Fantasy, Romance, Comedy, Sci-Fi, or Horror
+2. **Set up your show** — Give it a name, a world, and your characters
+3. **Tap "✨ Make My Episode!"** — AI writes your story in ~30 seconds
+4. **Watch it come alive** — See your anime scenes, dialogue, and art!
+
+---
+
+## ✨ Features
+
+- 🎌 **AI Episode Generator** — Full anime episodes with scenes and dialogue
+- 🎨 **Character Art** — Auto-generated character images
+- 📚 **Episode Library** — All your episodes saved automatically
+- 🗣️ **Voice Read-Aloud** — Hear your episode narrated
+- 📤 **Share** — Share your episode with friends
+- 🔒 **Portrait Mode** — Perfect phone experience
+- 💾 **Works Offline** — Episodes saved on your phone
+
+---
+
+## 🛡️ Privacy
+
+- **No ads, no trackers, no data collection**
+- Only talks to: Google Gemini AI (for scripts) + Pollinations.ai (for images)
+- Your stories stay on YOUR phone
+
+---
+
+## 🆓 Completely Free
+
+- Free Google Gemini API key (get it in 30 seconds)
+- No subscription, no payment, no account needed
+- Free forever
+
+---
+
+*Made with ❤️ — AI Anime Studio V5.68*
