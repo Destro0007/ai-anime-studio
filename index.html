@@ -887,7 +887,15 @@ function showResult(ep) {
         <button class="bigBtn bigBtn-purple bigBtn-sm" onclick="speakEp()">🔊 Read Aloud</button>
         <button class="bigBtn bigBtn-sm" style="background:#334155" onclick="stopSpeak()">⏹ Stop</button>
       </div>
-      <button class="bigBtn bigBtn-green" style="margin-bottom:8px" onclick="shareEp()">📤 Share</button>
+      <div class="row" style="margin-bottom:8px">
+        <button class="bigBtn" style="background:linear-gradient(135deg,#9333ea,#6d28d9);font-size:14px" id="exportQuickBtn" onclick="exportVideo(true)">⚡ Quick Preview</button>
+        <button class="bigBtn" style="background:linear-gradient(135deg,#dc2626,#9333ea);font-size:14px" id="exportBtn" onclick="exportVideo(false)">🎬 Full Video</button>
+      </div>
+      <div id="exportProgress" style="display:none;margin-bottom:10px">
+        <div class="progBarWrap"><div class="progBarFill" id="exportBarFill"></div></div>
+        <div id="exportMsg" style="font-size:11px;color:#64748b;text-align:center;margin-top:4px">Rendering...</div>
+      </div>
+      <button class="bigBtn bigBtn-green" style="margin-bottom:8px" id="shareBtn" onclick="shareEp()">📤 Share Text</button>
       <button class="bigBtn bigBtn-blue" onclick="nextEp()">➕ Next Episode!</button>
     </div>
     <div id="bgTrainBanner" style="display:none;background:#0f172a;border:1px solid #7c3aed40;border-radius:12px;padding:10px 14px;margin-bottom:12px;font-size:11px;color:#64748b;display:flex;align-items:center;gap:8px">
@@ -947,6 +955,94 @@ function nextEp() {
   document.getElementById('step3').className = 'stepCard locked';
   document.getElementById('resultArea').innerHTML = '';
   document.getElementById('step2').scrollIntoView({behavior:'smooth'});
+}
+
+let _videoBlob = null; // stores last rendered video
+
+async function exportVideo(quickMode) {
+  if (!_result) { toast('No episode yet'); return; }
+  if (!window.EpisodeExport) { toast('⚠ Export module not loaded'); return; }
+
+  const btn      = quickMode ? document.getElementById('exportQuickBtn') : document.getElementById('exportBtn');
+  const progDiv  = document.getElementById('exportProgress');
+  const fill     = document.getElementById('exportBarFill');
+  const msgEl    = document.getElementById('exportMsg');
+  const shareBtn = document.getElementById('shareBtn');
+
+  document.getElementById('exportQuickBtn').disabled = true;
+  document.getElementById('exportBtn').disabled = true;
+  btn.textContent = '⏳ Rendering...';
+  progDiv.style.display = 'block';
+  fill.style.width = '0%';
+  _videoBlob = null;
+
+  try {
+    const blob = await EpisodeExport.exportEpisode(
+      _result,
+      { seriesTitle: _series?.title || _result.seriesTitle, quickMode: !!quickMode },
+      (pct, msg) => {
+        fill.style.width = pct + '%';
+        if (msgEl) msgEl.textContent = msg || '';
+      }
+    );
+
+    _videoBlob = blob;
+    progDiv.style.display = 'none';
+
+    // Try to share as actual file first (Android supports this)
+    const filename = `${(_result.title||'anime').replace(/[^a-z0-9]/gi,'_')}_EP${_result.episodeNumber||1}.webm`;
+    const file = new File([blob], filename, { type: 'video/webm' });
+
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      // Android can share the actual video file
+      document.getElementById('exportQuickBtn').disabled = false;
+      document.getElementById('exportBtn').disabled = false;
+      btn.textContent = '✅ Ready!';
+      btn.style.background = 'linear-gradient(135deg,#059669,#047857)';
+      shareBtn.textContent = '📱 Share Video File';
+      shareBtn.onclick = () => {
+        navigator.share({ files: [file], title: _result.title,
+          text: `🎌 "${_result.title}" — ${_result.seriesTitle} #AIAnimeStudio` })
+          .catch(() => downloadVideo(blob, filename));
+      };
+      toast('🎬 Video ready! Tap Share Video File', 3000);
+
+      // Also offer direct download
+      const dlBtn = document.createElement('button');
+      dlBtn.className = 'bigBtn bigBtn-sm';
+      dlBtn.style.cssText = 'background:#1e293b;color:#94a3b8;margin-bottom:8px;width:100%';
+      dlBtn.textContent = '⬇️ Save to Device';
+      dlBtn.onclick = () => downloadVideo(blob, filename);
+      btn.parentNode.insertBefore(dlBtn, shareBtn);
+
+    } else {
+      // Fallback: download directly
+      downloadVideo(blob, filename);
+      document.getElementById('exportQuickBtn').disabled = false;
+      document.getElementById('exportBtn').disabled = false;
+      btn.textContent = quickMode ? '⚡ Quick Preview' : '🎬 Full Video';
+      toast('🎬 Video saved to Downloads!', 3000);
+    }
+
+  } catch(e) {
+    progDiv.style.display = 'none';
+    document.getElementById('exportQuickBtn').disabled = false;
+    document.getElementById('exportBtn').disabled = false;
+    btn.textContent = quickMode ? '⚡ Quick Preview' : '🎬 Full Video';
+    toast('⚠ Render failed: ' + e.message, 3000);
+    console.error('[Export]', e);
+  }
+}
+
+function downloadVideo(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a   = document.createElement('a');
+  a.href     = url;
+  a.download = filename || 'anime-episode.webm';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
 
 function shareEp() {

@@ -87,20 +87,21 @@ const EpisodeExport = {
     recorder.start(1000);
 
     const { seriesTitle, episodeNumber, title, scenes, charImages, musicUrl } = episodeResult;
-    const opt = options || {};
+    const opt   = options || {};
+    const quick = !!opt.quickMode; // quick = short durations for preview
 
-    onProgress && onProgress(2, 'Rendering opening...');
+    onProgress && onProgress(2, quick ? '⚡ Quick preview mode...' : 'Rendering opening...');
 
-    // 1. Opening theme (30s)
-    await EpisodeExport._renderOpening(ctx, seriesTitle, opt.openingTheme, 30);
+    // 1. Opening theme (30s full / 3s quick)
+    await EpisodeExport._renderOpening(ctx, seriesTitle, opt.openingTheme, quick ? 3 : 30);
     onProgress && onProgress(10, 'Opening done');
 
-    // 2. Episode title card (5s)
-    await EpisodeExport._renderTitleCard(ctx, seriesTitle, episodeNumber, title, 5);
+    // 2. Episode title card (5s / 2s quick)
+    await EpisodeExport._renderTitleCard(ctx, seriesTitle, episodeNumber, title, quick ? 2 : 5);
     onProgress && onProgress(13, 'Title card done');
 
     // 3. Previously on... recap (10s) if ep > 1
-    if (episodeNumber > 1 && episodeResult.previousSummary) {
+    if (!quick && episodeNumber > 1 && episodeResult.previousSummary) {
       await EpisodeExport._renderRecap(ctx, episodeResult.previousSummary, 10);
       onProgress && onProgress(16, 'Recap done');
     }
@@ -120,9 +121,11 @@ const EpisodeExport = {
     }
     onProgress && onProgress(88, 'Rendering ending credits...');
 
-    // 6. Ending credits (30s)
+    // 6. Ending credits (30s / skip in quick)
+    if (!quick) {
     await EpisodeExport._renderEnding(ctx, seriesTitle, episodeNumber, title,
                                        episodeResult.seriesMemory?.characters, 30);
+    }
     onProgress && onProgress(98, 'Finalizing...');
 
     recorder.stop();
