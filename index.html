@@ -867,6 +867,27 @@ function showResult(ep) {
     if (window.ThumbnailGen) thumbUrl = ThumbnailGen.toDataURL({ ...ep, seriesTitle: ep.seriesTitle||_series?.title||'', episodeNumber: ep.episodeNumber||_epNum-1 });
   } catch {}
 
+  // Tuesday JS-inspired DOM scene player: BG image + character sprite + dialogue overlay
+  // Using HTML divs (not canvas text) = reliable on all Android WebView versions
+  const scenePlayerHtml = `
+    <div id="scenePlayer" style="border-radius:16px;overflow:hidden;margin-bottom:12px;position:relative;background:#000;aspect-ratio:16/9">
+      <div id="scenePlayerBg" style="position:absolute;inset:0;background-size:cover;background-position:center;transition:background-image 0.4s"></div>
+      <div id="scenePlayerChar" style="position:absolute;bottom:0;left:50%;transform:translateX(-50%);height:85%;display:flex;align-items:flex-end;justify-content:center">
+        <img id="sceneCharImg" src="" style="height:100%;object-fit:contain;display:none;filter:drop-shadow(0 4px 16px #0008)">
+      </div>
+      <div id="scenePlayerDialogue" style="position:absolute;bottom:0;left:0;right:0;background:linear-gradient(0deg,#000c 60%,transparent);padding:10px 12px 12px;min-height:60px">
+        <div id="sceneDialogueName" style="font-size:11px;font-weight:800;color:#fbbf24;margin-bottom:2px"></div>
+        <div id="sceneDialogueLine" style="font-size:13px;color:#fff;line-height:1.5;text-shadow:0 1px 4px #000"></div>
+      </div>
+      <div style="position:absolute;top:8px;left:8px;right:8px;display:flex;justify-content:space-between;align-items:center">
+        <div id="scenePlayerLabel" style="font-size:10px;background:#0008;border-radius:6px;padding:3px 8px;color:#94a3b8"></div>
+        <div style="display:flex;gap:6px">
+          <button onclick="scenePlayerPrev()" style="background:#0008;border:none;color:#fff;border-radius:6px;padding:4px 10px;font-size:14px;cursor:pointer">◀</button>
+          <button onclick="scenePlayerNext()" style="background:#0008;border:none;color:#fff;border-radius:6px;padding:4px 10px;font-size:14px;cursor:pointer">▶</button>
+        </div>
+      </div>
+    </div>`;
+
   const scenes = (ep.scenes || []).map((s, i) => `
     <div class="sceneCard">
       <div class="sceneTitle">🎬 Scene ${i+1} — ${s.setting || ''}</div>
@@ -877,6 +898,7 @@ function showResult(ep) {
     </div>`).join('');
 
   document.getElementById('resultArea').innerHTML = `
+    ${scenePlayerHtml}
     ${thumbUrl ? `<img src="${thumbUrl}" class="epThumb" alt="thumbnail">` : ''}
     <div class="resultCard">
       <div class="epTitle">🎌 ${ep.title || ('Episode ' + (ep.episodeNumber||''))}</div>
@@ -928,6 +950,90 @@ function showResult(ep) {
   }, 500);
 
   setTimeout(() => document.getElementById('step3').scrollIntoView({behavior:'smooth', block:'start'}), 100);
+
+  // Init scene player after DOM is ready
+  setTimeout(() => scenePlayerLoad(0), 300);
+}
+
+// ── SCENE PLAYER (Tuesday JS-inspired DOM renderer) ──────────────────────
+// Shows BG image + character sprite + dialogue as HTML divs (not canvas text)
+// Much more reliable on Android WebView than canvas drawText
+let _scenePlayerIdx = 0;
+let _scenePlayerDialIdx = 0;
+
+function scenePlayerLoad(sceneIdx) {
+  if (!_result?.scenes) return;
+  const scenes = _result.scenes;
+  if (sceneIdx < 0) sceneIdx = scenes.length - 1;
+  if (sceneIdx >= scenes.length) sceneIdx = 0;
+  _scenePlayerIdx = sceneIdx;
+  _scenePlayerDialIdx = 0;
+
+  const sc = scenes[sceneIdx];
+  const bgEl    = document.getElementById('scenePlayerBg');
+  const charImg = document.getElementById('sceneCharImg');
+  const label   = document.getElementById('scenePlayerLabel');
+
+  // Background: use scene backgroundUrl or vault cached image
+  if (bgEl) {
+    const bgUrl = sc.backgroundUrl || sc.imageUrl || '';
+    bgEl.style.backgroundImage = bgUrl ? `url('${bgUrl}')` : 'linear-gradient(135deg,#1a0a3a,#0a1a4a)';
+  }
+
+  // Character sprite: load from vault (async)
+  if (charImg) {
+    charImg.style.display = 'none';
+    const firstChar = (sc.characters || [])[0];
+    if (firstChar && window.AssetVault) {
+      window.AssetVault.getCharacter(firstChar).then(sheet => {
+        if (sheet?.sprites) {
+          const sprite = sheet.sprites['angle_front'] || sheet.sprites['expr_neutral'] || Object.values(sheet.sprites)[0];
+          if (sprite) { charImg.src = sprite; charImg.style.display = 'block'; }
+        }
+      }).catch(() => {});
+    }
+  }
+
+  if (label) label.textContent = `Scene ${sceneIdx+1}/${scenes.length} — ${(sc.setting||'').slice(0,30)}`;
+  scenePlayerShowDialogue();
+}
+
+function scenePlayerShowDialogue() {
+  const sc = _result?.scenes?.[_scenePlayerIdx];
+  if (!sc) return;
+  const lines = sc.dialogue || sc.audioLines || [];
+  const nameEl = document.getElementById('sceneDialogueName');
+  const lineEl = document.getElementById('sceneDialogueLine');
+  if (!nameEl || !lineEl) return;
+
+  if (lines.length === 0) {
+    nameEl.textContent = '';
+    lineEl.textContent = sc.action || sc.description || '';
+  } else {
+    const d = lines[_scenePlayerDialIdx % lines.length];
+    nameEl.textContent = d.character || '';
+    lineEl.textContent = d.line || d.text || '';
+  }
+}
+
+function scenePlayerNext() {
+  const sc = _result?.scenes?.[_scenePlayerIdx];
+  const lines = (sc?.dialogue || sc?.audioLines || []);
+  _scenePlayerDialIdx++;
+  if (_scenePlayerDialIdx >= Math.max(lines.length, 1)) {
+    scenePlayerLoad(_scenePlayerIdx + 1);
+  } else {
+    scenePlayerShowDialogue();
+  }
+}
+
+function scenePlayerPrev() {
+  if (_scenePlayerDialIdx > 0) {
+    _scenePlayerDialIdx--;
+    scenePlayerShowDialogue();
+  } else {
+    scenePlayerLoad(_scenePlayerIdx - 1);
+  }
 }
 
 // ── VOICE PLAYBACK ────────────────────────────────────────────────────────

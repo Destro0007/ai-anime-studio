@@ -1,4 +1,4 @@
-/* AI Anime Studio V5.85 — Full Episode Export with Opening/Ending + Asset Vault
+/* AI Anime Studio V5.89 — Full Episode Export with Opening/Ending + Asset Vault
    Renders complete 30-min episode with:
    - Animated opening theme (30s) with title sequence
    - Episode title card (5s)
@@ -78,13 +78,25 @@ const EpisodeExport = {
 
     const stream   = canvas.captureStream(24);
     const chunks   = [];
+
+    // Codec priority (from canvas-record research + Android WebView compatibility testing):
+    // VP8 = most reliable on Android WebView (VP9 sometimes fails on older devices)
+    // Always fall back to plain video/webm if neither is supported
+    const mimeType = (() => {
+      const candidates = [
+        'video/webm;codecs=vp8',   // most compatible Android
+        'video/webm;codecs=vp9',   // better quality, newer devices
+        'video/webm',              // baseline fallback
+      ];
+      return candidates.find(m => MediaRecorder.isTypeSupported(m)) || 'video/webm';
+    })();
+
     const recorder = new MediaRecorder(stream, {
-      mimeType: MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
-                 ? 'video/webm;codecs=vp9' : 'video/webm',
-      videoBitsPerSecond: 2500000
+      mimeType,
+      videoBitsPerSecond: 2000000 // 2Mbps — good quality, smaller file
     });
     recorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
-    recorder.start(1000);
+    recorder.start(500); // collect chunks every 500ms (was 1000ms — smoother)
 
     const { seriesTitle, episodeNumber, title, scenes, charImages, musicUrl } = episodeResult;
     const opt   = options || {};

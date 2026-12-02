@@ -1,10 +1,11 @@
-/* AI Anime Studio V5.70 — 100% Free AI Provider Chain
+/* AI Anime Studio V5.89 — 100% Free AI Provider Chain
    ZERO KEY NEEDED for full functionality.
    Every feature works out of the box — no signup, no login, no credit card.
 
-   Provider priority:
-   TEXT  : Pollinations POST → Pollinations GET → Gemini (if key) → Groq → Mistral
-   IMAGE : Pollinations Image (anime-styled prompts, no key)
+   Provider priority (V5.89):
+   TEXT  : Pollinations openai → Pollinations mistral (new) → Pollinations GET
+           → Gemini Flash (if key) → Groq Llama3 (if key) → Mistral (if key)
+   IMAGE : Pollinations flux → turbo → flux-realism (Retry-After header now respected)
    VOICE : Web Speech API (built into Android)
    MUSIC : Web Audio API (synthesised in-browser, no server needed)
 */
@@ -66,8 +67,10 @@ const TEXT_PROVIDERS = [
           })
         }, 40000);
         if (r.status === 402 || r.status === 429) {
-          if (onProgress) onProgress('⏳ AI busy, waiting 36s then retry...');
-          await sleep(36000);
+          // Read Retry-After header (Pollinations API docs: returns exact seconds to wait)
+          const retryAfter = parseInt(r.headers.get('Retry-After') || '35');
+          if (onProgress) onProgress(`⏳ AI busy — waiting ${retryAfter}s (Pollinations says so)...`);
+          await sleep(retryAfter * 1000);
           continue;
         }
         if (!r.ok) throw new Error('Pollinations POST ' + r.status);
@@ -81,19 +84,59 @@ const TEXT_PROVIDERS = [
   },
 
   // ══════════════════════════════════════════════════════════════════════════
-  // 2. POLLINATIONS TEXT (GET) — simpler fallback, same free tier
+  // 2. POLLINATIONS TEXT (mistral model) — different model = separate rate limit
+  //    Free, no key. Useful when openai model is rate-limited.
+  // ══════════════════════════════════════════════════════════════════════════
+  {
+    name: 'Pollinations (mistral)',
+    key: null,
+    async generate(prompt, onProgress) {
+      if (onProgress) onProgress('🌸 Free AI (mistral model)...');
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const r = await fetchWithTimeout('https://text.pollinations.ai/openai', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            model: 'mistral',
+            messages: [{ role: 'system', content: 'You are an anime story writer. Reply with valid JSON only, no markdown.' },
+                       { role: 'user',   content: prompt }],
+            seed: (Date.now() + attempt * 13) % 99999,
+            private: true
+          })
+        }, 40000);
+        if (r.status === 402 || r.status === 429) {
+          const retryAfter = parseInt(r.headers.get('Retry-After') || '35');
+          if (onProgress) onProgress(`⏳ Mistral busy — waiting ${retryAfter}s...`);
+          await sleep(retryAfter * 1000);
+          continue;
+        }
+        if (!r.ok) throw new Error('Pollinations mistral ' + r.status);
+        const j = await r.json();
+        const text = j.choices?.[0]?.message?.content || j.text;
+        if (!text) throw new Error('Pollinations mistral empty');
+        return text;
+      }
+      throw new Error('Pollinations mistral rate limited');
+    }
+  },
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // 3. POLLINATIONS TEXT (GET) — simplest fallback, same free tier
   // ══════════════════════════════════════════════════════════════════════════
   {
     name: 'Pollinations (GET)',
     key: null,
     async generate(prompt, onProgress) {
-      if (onProgress) onProgress('🌸 Free AI (backup)...');
-      // Encode prompt for URL — keep under 2000 chars
+      if (onProgress) onProgress('🌸 Free AI (GET fallback)...');
       const short = prompt.slice(0, 1800);
       const url = `https://text.pollinations.ai/${encodeURIComponent(short)}?json=true&seed=${Date.now()%9999}&system=${encodeURIComponent('Reply with valid JSON only, no markdown.')}`;
       for (let attempt = 0; attempt < 2; attempt++) {
         const r = await fetchWithTimeout(url, {}, 35000);
-        if (r.status === 402 || r.status === 429) { await sleep(36000); continue; }
+        if (r.status === 402 || r.status === 429) {
+          const retryAfter = parseInt(r.headers.get('Retry-After') || '35');
+          await sleep(retryAfter * 1000);
+          continue;
+        }
         if (!r.ok) throw new Error('Pollinations GET ' + r.status);
         const text = await r.text();
         if (!text) throw new Error('Pollinations GET empty');

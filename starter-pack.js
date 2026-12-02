@@ -1,4 +1,4 @@
-/* AI Anime Studio V5.88 — Starter Pack
+/* AI Anime Studio V5.89 — Starter Pack
    Pre-trains the local vault with 3 example series.
    Runs entirely on the user's device — calls Pollinations from their internet.
    Zero server, zero API key, zero cost. */
@@ -75,7 +75,17 @@ async function fetchImageAsDataUrl(prompt, modelIndex) {
   try {
     const res = await fetch(url, { signal: controller.signal });
     clearTimeout(timer);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    if (!res.ok) {
+      // 402 = Pollinations rate-limit. Read Retry-After header (from pollinations API docs)
+      // so we wait exactly the right amount instead of guessing
+      if (res.status === 402) {
+        const retryAfter = parseInt(res.headers.get('Retry-After') || '45');
+        const err = new Error(`HTTP 402`);
+        err.retryAfter = retryAfter; // pass seconds to caller
+        throw err;
+      }
+      throw new Error(`HTTP ${res.status}`);
+    }
     const blob = await res.blob();
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
@@ -89,21 +99,31 @@ async function fetchImageAsDataUrl(prompt, modelIndex) {
   }
 }
 
-// Fetch one image — single attempt, no retry.
-// 402 rate-limit → caller skips this sprite immediately (background trainer fills it later)
-// Network/timeout → retry once after 4s with a different model
+// Fetch one image with smart 402 handling (inspired by Pollinations API docs).
+// On 402: read Retry-After header → wait exactly that long → retry with next model.
+// On network/abort: retry once after 4s with turbo model.
+// Max 2 real attempts to keep install fast.
 async function fetchWithRetry(prompt) {
-  // First attempt
-  try {
-    return await fetchImageAsDataUrl(prompt, 0); // model: flux
-  } catch(e) {
-    // 402 = Pollinations rate-limit — skip immediately, don't stall the install
-    if (e.message.includes('402')) throw e;
-    // Network/abort — wait 4s then try turbo model once
-    console.warn('[StarterPack] retry with turbo:', e.message);
-    await sleep(4000);
-    return await fetchImageAsDataUrl(prompt, 1); // model: turbo
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      return await fetchImageAsDataUrl(prompt, attempt);
+    } catch(e) {
+      if (e.retryAfter) {
+        // 402 with Retry-After — wait exactly what Pollinations says, then try different model
+        const wait = Math.min(e.retryAfter * 1000, 60000); // cap at 60s
+        console.warn(`[StarterPack] 402 — Pollinations says wait ${e.retryAfter}s`);
+        await sleep(wait);
+        // try next model on retry
+      } else if (attempt === 0) {
+        // Network/timeout on first attempt — wait 4s then retry
+        console.warn('[StarterPack] retry:', e.message);
+        await sleep(4000);
+      } else {
+        throw e; // second failure — give up
+      }
+    }
   }
+  throw new Error('fetch failed after 2 attempts');
 }
 
 const StarterPack = {
