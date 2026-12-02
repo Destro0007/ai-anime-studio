@@ -238,14 +238,15 @@ html,body{background:#0a0a1a;color:#fff;font-family:system-ui,-apple-system,sans
 <!-- API KEY OVERLAY -->
 <div id="keyOverlay">
   <div class="keyCard">
-    <div class="keyIcon">🔑</div>
-    <div class="keyTitle">Magic Key Needed!</div>
-    <div class="keyMsg" id="keyMsg">To make anime, you need a free magic key from Google. It takes only 30 seconds and is totally free! 🎉</div>
-    <input class="keyInput" type="password" id="keyInput" placeholder="Paste your key here...">
+    <div class="keyIcon">⚡</div>
+    <div class="keyTitle">Use Better AI! (Optional)</div>
+    <div class="keyMsg" id="keyMsg">The app already works for FREE with no key! 🎉 But if you want faster, smarter AI — add your free Google key below. Takes 30 seconds!</div>
+    <input class="keyInput" type="password" id="keyInput" placeholder="Paste Gemini key here (optional)...">
     <div class="row" style="gap:10px">
       <a href="https://aistudio.google.com/app/apikey" target="_blank" style="flex:1;text-align:center;background:#fbbf24;color:#020617;border-radius:14px;padding:14px;font-size:13px;font-weight:900;text-decoration:none;display:block">🔑 Get Free Key</a>
-      <button onclick="saveKey()" style="flex:1;background:linear-gradient(135deg,#059669,#047857);border:0;color:#fff;border-radius:14px;padding:14px;font-size:13px;font-weight:900;cursor:pointer">✅ Save &amp; Go!</button>
+      <button onclick="saveKey()" style="flex:1;background:linear-gradient(135deg,#059669,#047857);border:0;color:#fff;border-radius:14px;padding:14px;font-size:13px;font-weight:900;cursor:pointer">✅ Save!</button>
     </div>
+    <button onclick="document.getElementById('keyOverlay').classList.remove('show')" style="margin-top:12px;background:0;border:0;color:#475569;font-size:12px;cursor:pointer;width:100%">Skip — use free AI instead →</button>
   </div>
 </div>
 
@@ -651,7 +652,9 @@ function stopAnim() {
 async function generate() {
   if (!_series) { toast('⚠️ Set up your show first! ☝️'); return; }
 
-  needKey(async () => {
+  // No key needed — Pollinations AI is first in chain (free, no login)
+  // Key overlay only shown if ALL providers fail
+  (async () => {
     const hint = document.getElementById('inHint').value.trim();
     const btn  = document.getElementById('genBtn');
     btn.disabled = true;
@@ -742,7 +745,7 @@ Write 3 scenes.`;
         toast(friendly, 5000);
       }
     }
-  }, '🔑 You need a free magic key to make anime! Get it from Google in 30 seconds — it\'s free! 🎉');
+  })();
 }
 
 // ── SHOW RESULT ───────────────────────────────────────────────────────────
@@ -878,12 +881,7 @@ function clearAll() {
     if (tries <= 0) console.warn('Some modules not loaded — running in lite mode');
     loadSeries();
     updateKeyStatus();
-    // First-run: show key overlay immediately if no key stored
-    if (!getKey()) {
-      setTimeout(() => {
-        document.getElementById('keyOverlay').classList.add('show');
-      }, 600);
-    }
+    // No forced key overlay — Pollinations AI works with zero key!
   } else {
     setTimeout(() => boot(tries - 1), 150);
   }

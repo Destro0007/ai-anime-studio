@@ -64,6 +64,33 @@ const IMAGE_PROVIDERS = [
 // TEXT / SCRIPT GENERATION — free tier chain
 const TEXT_PROVIDERS = [
   {
+    // ✅ NO KEY NEEDED — works for everyone out of the box
+    name: 'Pollinations Text (free, no key)',
+    key: null,
+    async generate(prompt) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 35000);
+      // Pollinations text API — completely free, no auth, no rate limits for reasonable use
+      const r = await fetch('https://text.pollinations.ai/openai', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: 'openai',
+          messages: [{ role: 'user', content: prompt }],
+          seed: Date.now() % 99999,
+          private: true
+        }),
+        signal: ctrl.signal
+      });
+      clearTimeout(timer);
+      if (!r.ok) throw new Error('Pollinations ' + r.status);
+      const j = await r.json();
+      const text = j.choices?.[0]?.message?.content;
+      if (!text) throw new Error('Pollinations empty response');
+      return text;
+    }
+  },
+  {
     name: 'Gemini Flash (free)',
     key: 'gemini_key',
     async generate(prompt) {
