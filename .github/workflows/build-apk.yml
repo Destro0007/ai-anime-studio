@@ -5,6 +5,9 @@ on:
     branches: [master]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -46,8 +49,6 @@ jobs:
              studio.js rig.js rig-engine.js asset-pipeline.js \
              service-worker.js manifest.webmanifest icon.svg \
              android/app/src/main/assets/ 2>/dev/null || true
-          # Copy only files that exist
-          for f in key-manager.js oauth-login.js; do [ -f "$f" ] && cp "$f" android/app/src/main/assets/ || true; done
 
       - name: Write Gradle files
         run: |
@@ -95,7 +96,6 @@ jobs:
           }
           EOF
 
-          # Gradle wrapper properties
           cat > android/gradle/wrapper/gradle-wrapper.properties << 'EOF'
           distributionBase=GRADLE_USER_HOME
           distributionPath=wrapper/dists
@@ -104,11 +104,9 @@ jobs:
           zipStorePath=wrapper/dists
           EOF
 
-          # Download gradle-wrapper.jar
           curl -sL "https://github.com/gradle/gradle/raw/v8.6.0/gradle/wrapper/gradle-wrapper.jar" \
                -o android/gradle/wrapper/gradle-wrapper.jar
 
-          # Download gradlew script
           curl -sL "https://raw.githubusercontent.com/gradle/gradle/v8.6.0/gradlew" \
                -o android/gradlew
           chmod +x android/gradlew
@@ -127,8 +125,6 @@ jobs:
                   android:icon="@mipmap/ic_launcher"
                   android:theme="@style/Theme.AppCompat.NoActionBar"
                   android:hardwareAccelerated="true">
-
-                  <!-- Main activity — hosts the WebView -->
                   <activity
                       android:name=".MainActivity"
                       android:exported="true"
@@ -139,7 +135,6 @@ jobs:
                           <action android:name="android.intent.action.MAIN"/>
                           <category android:name="android.intent.category.LAUNCHER"/>
                       </intent-filter>
-                      <!-- OAuth redirect deep link: aianime://oauth?code=... -->
                       <intent-filter android:autoVerify="false">
                           <action android:name="android.intent.action.VIEW"/>
                           <category android:name="android.intent.category.DEFAULT"/>
@@ -147,7 +142,6 @@ jobs:
                           <data android:scheme="aianime" android:host="oauth"/>
                       </intent-filter>
                   </activity>
-
               </application>
           </manifest>
           EOF
@@ -170,11 +164,7 @@ jobs:
           public class MainActivity extends Activity {
               private WebView webView;
 
-              // ── JS Bridge: JavaScript calls these methods directly ─────────────────
               public class AndroidBridge {
-
-                  // Open Chrome Custom Tab for OAuth — looks like the real browser
-                  // JS calls: Android.openOAuth("https://accounts.google.com/o/oauth2/...")
                   @JavascriptInterface
                   public void openOAuth(String url) {
                       runOnUiThread(() -> {
@@ -184,14 +174,12 @@ jobs:
                                   .build();
                               cct.launchUrl(MainActivity.this, Uri.parse(url));
                           } catch (Exception e) {
-                              // Fallback: plain browser intent
                               Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
                               startActivity(i);
                           }
                       });
                   }
 
-                  // Share text/URL to WhatsApp, Instagram, etc.
                   @JavascriptInterface
                   public void share(String text, String title) {
                       runOnUiThread(() -> {
@@ -203,7 +191,6 @@ jobs:
                       });
                   }
 
-                  // Returns "android" so JS knows it's running as an APK
                   @JavascriptInterface
                   public String getPlatform() { return "android"; }
               }
@@ -224,18 +211,13 @@ jobs:
                   s.setMediaPlaybackRequiresUserGesture(false);
                   s.setCacheMode(WebSettings.LOAD_DEFAULT);
 
-                  // Attach JS bridge — JS accesses it as window.Android.*
                   webView.addJavascriptInterface(new AndroidBridge(), "Android");
-
                   webView.setWebChromeClient(new WebChromeClient());
                   webView.setWebViewClient(new WebViewClient());
                   webView.loadUrl("file:///android_asset/index.html");
-
-                  // Handle OAuth redirect if app was launched from deep link
                   handleOAuthIntent(getIntent());
               }
 
-              // Called when Chrome redirects back to aianime://oauth?...
               @Override
               protected void onNewIntent(Intent intent) {
                   super.onNewIntent(intent);
@@ -247,9 +229,6 @@ jobs:
                   Uri data = intent.getData();
                   if (data == null) return;
                   if (!"aianime".equals(data.getScheme())) return;
-
-                  // Pass the full redirect URL to JavaScript
-                  // JS handles token extraction from the URL
                   String redirectUrl = data.toString();
                   String escaped = redirectUrl.replace("'", "\\'");
                   if (webView != null) {
@@ -308,41 +287,23 @@ jobs:
             sleep 15
           done
 
+      - name: Rename APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk AI-Anime-Studio-V5.95.apk
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: AI-Anime-Studio-V5.95
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: AI-Anime-Studio-V5.95.apk
           if-no-files-found: error
           retention-days: 90
 
-      - name: Rename APK for release
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk AI-Anime-Studio-V5.95.apk
-
-      - name: Create GitHub Release with direct APK download
+      - name: Publish GitHub Release
         run: |
-          # Delete old release/tag if exists
           gh release delete v5.95 --yes 2>/dev/null || true
           git push origin :refs/tags/v5.95 2>/dev/null || true
-
-          # Create new release
           gh release create v5.95 AI-Anime-Studio-V5.95.apk \
-            --title "AI Anime Studio V5.95 — New Page UI" \
-            --notes "## 🎌 AI Anime Studio V5.95
-
-**What's new**
-- Brand new page-based UI — splash → login → setup → generate → result
-- Google sign-in via Chrome (like ChatGPT / Gmail)
-- 3-step setup wizard — show name, genre, characters, episode idea
-- Live generation screen with progress bar and log
-- Episode viewer with scene tabs, dialogue, cliffhanger
-- Studio home with series banner and episode history
-- AI Plugin sheet — manage keys + OAuth in one place
-
-**Install**
-1. Download AI-Anime-Studio-V5.95.apk below
-2. Open it on your Android phone
-3. Allow Install from unknown sources if asked
-4. Done! Free — no API key needed."
+            --title "AI Anime Studio V5.95" \
+            --notes "New page-based UI: splash, login, setup wizard, generate, result viewer. Google sign-in via Chrome. Free, no API key needed. Download the APK below and install on your Android phone."
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
