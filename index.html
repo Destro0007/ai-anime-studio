@@ -793,7 +793,7 @@ async function generate() {
               onError:    err => reject(new Error(typeof err === 'string' ? err : JSON.stringify(err)))
             });
           }),
-          new Promise((_, reject) => setTimeout(() => reject(new Error('⏰ Took too long — tap again!')), 90000))
+          new Promise((_, reject) => setTimeout(() => reject(new Error('⏰ Took too long — tap again!')), 300000)) // 5min — mobile can be very slow
         ]);
 
       } else {
@@ -845,12 +845,15 @@ Write 3 scenes.`;
       if (isKeyMissing) {
         needKey(() => generate(), '⚠️ Your magic key didn\'t work. Get a new free one! 🔑');
       } else {
-        // Friendly kid-readable error
-        const friendly = msg.includes('JSON') || msg.includes('parse') ? '😅 AI gave a weird answer — tap again!'
-          : msg.includes('500') || msg.includes('provider') || msg.includes('failed') ? '📶 AI is busy — please tap again in a moment!'
-          : msg.includes('timeout') || msg.includes('abort') ? '⏰ AI took too long — tap again!'
-          : '😅 Oops! Something went wrong. Tap again!';
-        toast(friendly, 5000);
+        // Show real error so we can debug, plus friendly hint
+        const friendly = msg.includes('JSON') || msg.includes('parse') ? '😅 AI gave weird answer — tap again!'
+          : msg.includes('500') || msg.includes('provider') || msg.includes('failed') ? '📶 AI is busy — tap again!'
+          : msg.includes('timeout') || msg.includes('abort') ? '⏰ Took too long — tap again!'
+          : '😅 Error: ' + msg.slice(0, 80);
+        toast(friendly, 8000);
+        // Also show in result area for easier reading
+        const r = document.getElementById('resultArea');
+        if (r) r.innerHTML = '<div style="padding:16px;background:#1e1e2e;border-radius:12px;color:#f87171;font-size:12px;word-break:break-all">❌ Error: ' + msg + '</div>';
       }
     }
   })();

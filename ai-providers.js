@@ -1,8 +1,8 @@
-/* AI Anime Studio V5.89 — 100% Free AI Provider Chain
+/* AI Anime Studio V5.90 — 100% Free AI Provider Chain
    ZERO KEY NEEDED for full functionality.
    Every feature works out of the box — no signup, no login, no credit card.
 
-   Provider priority (V5.89):
+   Provider priority (V5.90):
    TEXT  : Pollinations openai → Pollinations mistral (new) → Pollinations GET
            → Gemini Flash (if key) → Groq Llama3 (if key) → Mistral (if key)
    IMAGE : Pollinations flux → turbo → flux-realism (Retry-After header now respected)
@@ -65,7 +65,7 @@ const TEXT_PROVIDERS = [
             private: true,
             json_mode: true
           })
-        }, 40000);
+        }, 90000); // 90s — mobile can be very slow (seen 0.76 KB/s on 5G)
         if (r.status === 402 || r.status === 429) {
           // Read Retry-After header (Pollinations API docs: returns exact seconds to wait)
           const retryAfter = parseInt(r.headers.get('Retry-After') || '35');
@@ -103,7 +103,7 @@ const TEXT_PROVIDERS = [
             seed: (Date.now() + attempt * 13) % 99999,
             private: true
           })
-        }, 40000);
+        }, 90000); // 90s timeout for slow mobile
         if (r.status === 402 || r.status === 429) {
           const retryAfter = parseInt(r.headers.get('Retry-After') || '35');
           if (onProgress) onProgress(`⏳ Mistral busy — waiting ${retryAfter}s...`);
@@ -131,7 +131,7 @@ const TEXT_PROVIDERS = [
       const short = prompt.slice(0, 1800);
       const url = `https://text.pollinations.ai/${encodeURIComponent(short)}?json=true&seed=${Date.now()%9999}&system=${encodeURIComponent('Reply with valid JSON only, no markdown.')}`;
       for (let attempt = 0; attempt < 2; attempt++) {
-        const r = await fetchWithTimeout(url, {}, 35000);
+        const r = await fetchWithTimeout(url, {}, 90000); // 90s for slow mobile
         if (r.status === 402 || r.status === 429) {
           const retryAfter = parseInt(r.headers.get('Retry-After') || '35');
           await sleep(retryAfter * 1000);
