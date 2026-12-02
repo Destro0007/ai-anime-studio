@@ -81,8 +81,8 @@ jobs:
                   applicationId "com.destro0007.aianime"
                   minSdk 21
                   targetSdk 34
-                  versionCode 595
-                  versionName "5.95"
+                  versionCode 596
+                  versionName "5.96"
               }
               buildTypes { debug { } }
               compileOptions {
@@ -288,22 +288,22 @@ jobs:
           done
 
       - name: Rename APK
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk AI-Anime-Studio-V5.95.apk
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk AI-Anime-Studio-V5.96.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: AI-Anime-Studio-V5.95
-          path: AI-Anime-Studio-V5.95.apk
+          name: AI-Anime-Studio-V5.96
+          path: AI-Anime-Studio-V5.96.apk
           if-no-files-found: error
           retention-days: 90
 
       - name: Publish GitHub Release
         run: |
-          gh release delete v5.95 --yes 2>/dev/null || true
-          git push origin :refs/tags/v5.95 2>/dev/null || true
-          gh release create v5.95 AI-Anime-Studio-V5.95.apk \
-            --title "AI Anime Studio V5.95" \
+          gh release delete v5.96 --yes 2>/dev/null || true
+          git push origin :refs/tags/v5.96 2>/dev/null || true
+          gh release create v5.96 AI-Anime-Studio-V5.96.apk \
+            --title "AI Anime Studio V5.96" \
             --notes "New page-based UI: splash, login, setup wizard, generate, result viewer. Google sign-in via Chrome. Free, no API key needed. Download the APK below and install on your Android phone."
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

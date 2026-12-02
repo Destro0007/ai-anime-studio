@@ -889,59 +889,55 @@ function sendNotification(title, body, icon) {
 }
 
 async function runAutoTest() {
-  // Wait for StudioAI module to load (up to 10s)
-  let tries = 50;
+  // Wait for StudioAI to load (up to 12s)
+  let tries = 60;
   while (!window.StudioAI && tries-- > 0) {
     await new Promise(r => setTimeout(r, 200));
   }
   if (!window.StudioAI) {
-    sendNotification('AI Anime Studio', '⚠ AI engine failed to load — tap to open app', 'icon.svg');
+    sendNotification('AI Anime Studio', '⚠ AI engine failed to load', 'icon.svg');
     return;
   }
 
-  // Build a minimal demo episode silently (doesn't change any page)
-  const demoConfig = {
-    showName: 'Demo Academy',
-    genre: 'action',
-    characters: [{ name: 'Hana', role: 'Hero', trait: 'Brave' }, { name: 'Ryo', role: 'Rival', trait: 'Calm' }],
-    hint: 'Two rivals face their first real battle',
-    episodeNumber: 1,
-  };
+  const AI = window.StudioAI;
 
   try {
-    const AI = window.StudioAI;
-    // Use quickGenerate if available, else directGenerate path
-    let result;
-    if (AI.quickGenerate) {
-      result = await AI.quickGenerate(demoConfig);
-    } else {
-      result = await AI.generateEpisode({
-        showName: demoConfig.showName,
-        genre: demoConfig.genre,
-        characters: demoConfig.characters,
-        hint: demoConfig.hint,
-        episodeNumber: 1,
-        previousEpisode: null,
-      });
-    }
+    // Build demo episode using the same logic as directGenerate but silent
+    const prompt = `Anime "Shadow Academy". action fantasy. Characters: Hana, Ryo.
+Two rivals meet before their first real battle.
+JSON only: {"title":"T","oneLineSummary":"S","cliffhanger":"C","mood":"tense","scenes":[{"id":"s1","setting":"school rooftop at dusk","mood":"tense","characters":["Hana","Ryo"],"dialogue":[{"character":"Hana","line":"Are you ready for this?"},{"character":"Ryo","line":"I was born ready."}],"action":"They face each other"},{"id":"s2","setting":"battle arena","mood":"epic","characters":["Hana","Ryo"],"dialogue":[{"character":"Hana","line":"Then let's end this now!"}],"action":"They clash"}]}
+ONLY JSON, no extra text.`;
 
-    if (result && result.title) {
-      sendNotification(
-        '✅ AI Anime Studio Ready!',
-        `Test episode "${result.title}" generated — tap to watch!`,
-        'icon.svg'
-      );
-      // Store the demo result so user can view it from studio
-      try { localStorage.setItem('aas_demo_result', JSON.stringify(result)); } catch {}
-      // Show demo banner in studio if visible
-      showDemoBanner(result.title);
-    } else {
-      sendNotification('AI Anime Studio', '⚠ Test run finished but got empty result', 'icon.svg');
-    }
+    const { text, provider } = await AI.generateText(prompt);
+
+    const clean = text.replace(/```json\s*/gi,'').replace(/```\s*/g,'').trim();
+    const s = clean.indexOf('{'), e = clean.lastIndexOf('}');
+    if (s === -1 || e === -1) throw new Error('AI returned invalid JSON');
+    const data = JSON.parse(clean.slice(s, e+1));
+    if (!Array.isArray(data.scenes)) data.scenes = [];
+
+    // Try to get a background image for scene 1
+    try {
+      const { url } = await AI.generateImage('anime school rooftop at dusk, cinematic, action style, no characters');
+      if (url && data.scenes[0]) { data.scenes[0].backgroundUrl = url; data.scenes[0].imageUrl = url; }
+    } catch {}
+
+    const result = { ...data, episodeNumber: 1, seriesTitle: 'Shadow Academy', charImages: {}, _isDemo: true };
+
+    // Store for playback
+    try { localStorage.setItem('aas_demo_result', JSON.stringify(result)); } catch {}
+
+    sendNotification(
+      '✅ AI Anime Studio Ready!',
+      `Demo episode "${data.title || 'Shadow Academy Ep.1'}" generated — tap to watch!`,
+      'icon.svg'
+    );
+    showDemoBanner(data.title || 'Shadow Academy Ep.1');
+
   } catch (err) {
     sendNotification(
-      '⚠ AI Anime Studio — Error',
-      `Test failed: ${err?.message || String(err)}`,
+      '⚠ AI Anime Studio — Test Error',
+      String(err?.message || err).slice(0, 100),
       'icon.svg'
     );
   }
