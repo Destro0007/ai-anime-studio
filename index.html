@@ -222,7 +222,7 @@ html,body{background:#0a0a1a;color:#fff;font-family:system-ui,-apple-system,sans
 .libTitle{font-size:13px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .libMeta{font-size:11px;color:#475569}
 
-/* ══ V5.91 NEW FEATURES ══════════════════════════════════════════════════ */
+/* ══ V5.92 NEW FEATURES ══════════════════════════════════════════════════ */
 
 /* ── CINEMATIC LETTERBOX ── */
 #letterboxTop,#letterboxBottom{
@@ -369,7 +369,7 @@ body.cinematic #letterboxTop,body.cinematic #letterboxBottom{opacity:1}
   <div class="drawerSection">Tools</div>
   <button class="drawerBtn" onclick="closeDrawer();showPage('library')">📚 My Episodes</button>
   <button class="drawerBtn" onclick="clearAll()">🗑️ Clear All Data</button>
-  <div style="margin-top:20px;font-size:11px;color:#334155">AI Anime Studio V5.91 — Free forever 🎌</div>
+  <div style="margin-top:20px;font-size:11px;color:#334155">AI Anime Studio V5.92 — Free forever 🎌</div>
 </div>
 
 <!-- PAGES -->
@@ -473,7 +473,7 @@ body.cinematic #letterboxTop,body.cinematic #letterboxBottom{opacity:1}
   <button class="navBtn" id="nav-library" onclick="showPage('library')"><span class="ico">📚</span>LIBRARY</button>
 </nav>
 
-<!-- V5.91 OVERLAY ELEMENTS -->
+<!-- V5.92 OVERLAY ELEMENTS -->
 <div id="letterboxTop"></div>
 <div id="letterboxBottom"></div>
 <div id="episodeTitleCard">
@@ -906,11 +906,10 @@ async function generate() {
         // Fallback: direct AI call
         setProgress(10, '📝 Writing script...');
         if (!window.StudioAI) throw new Error('AI engine not loaded — please restart the app');
-        const prompt = `Write a short anime episode for "${_series.title}" (${_series.genre||'action'} in ${_series.setting||'fantasy world'}).
-${hint ? 'This episode: ' + hint : 'Continue the story with exciting action.'}
-Characters: ${_series.characters || 'hero and villain'}
-Return ONLY valid JSON: {"title":"title","oneLineSummary":"summary","cliffhanger":"ending hook","scenes":[{"id":"scene_1","setting":"place","mood":"tense","characters":["Name"],"dialogue":[{"character":"Name","line":"text"}],"action":"what happens"}]}
-Write 3 scenes.`;
+        // COMPACT — short prompt = fast response on slow 2 KB/s mobile
+        const prompt = `Anime "${_series.title}". ${_series.genre||'action'}. ${hint||'Exciting scene.'}.
+JSON only: {"title":"T","oneLineSummary":"S","cliffhanger":"C","mood":"tense","scenes":[{"id":"s1","setting":"place","mood":"tense","characters":["Name"],"dialogue":[{"character":"Name","line":"line"}],"action":"action"},{"id":"s2","setting":"place","mood":"tense","characters":["Name"],"dialogue":[{"character":"Name","line":"line"}],"action":"action"}]}
+2 scenes, 1-2 lines each. JSON only.`;
         const { text, provider } = await StudioAI.generateText(prompt, msg => addLog(msg,'logInfo'));
         const clean = text.replace(/```json\s*/gi,'').replace(/```\s*/g,'').trim();
         const start = clean.indexOf('{'), end = clean.lastIndexOf('}');
@@ -965,7 +964,7 @@ Write 3 scenes.`;
   })();
 }
 
-// ── V5.91 SHOW RESULT ─────────────────────────────────────────────────────
+// ── V5.92 SHOW RESULT ─────────────────────────────────────────────────────
 const CHAR_VOICES = {}; // charName → voice
 const VOICE_OPTIONS = ['nova','alloy','echo','fable','onyx','shimmer','coral','verse'];
 let _autoPlayActive = false;

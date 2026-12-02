@@ -1,8 +1,8 @@
-/* AI Anime Studio V5.91 — 100% Free AI Provider Chain
+/* AI Anime Studio V5.92 — 100% Free AI Provider Chain
    ZERO KEY NEEDED for full functionality.
    Every feature works out of the box — no signup, no login, no credit card.
 
-   Provider priority (V5.91):
+   Provider priority (V5.92):
    TEXT  : Pollinations openai → Pollinations mistral → Pollinations GET
            → OVHcloud Llama 70B (keyless, 2 RPM) → Kilo Gateway (keyless, 200/hr)
            → AI Horde (community GPUs, anonymous) → Gemini Flash (key) → Groq (key)
@@ -66,7 +66,7 @@ const TEXT_PROVIDERS = [
             private: true,
             json_mode: true
           })
-        }, 90000); // 90s — mobile can be very slow (seen 0.76 KB/s on 5G)
+        }, 45000); // 45s per provider — fail fast, try next provider
         if (r.status === 402 || r.status === 429) {
           // Read Retry-After header (Pollinations API docs: returns exact seconds to wait)
           const retryAfter = parseInt(r.headers.get('Retry-After') || '35');
@@ -104,7 +104,7 @@ const TEXT_PROVIDERS = [
             seed: (Date.now() + attempt * 13) % 99999,
             private: true
           })
-        }, 90000); // 90s timeout for slow mobile
+        }, 45000); // 45s — compact prompt, fast response
         if (r.status === 402 || r.status === 429) {
           const retryAfter = parseInt(r.headers.get('Retry-After') || '35');
           if (onProgress) onProgress(`⏳ Mistral busy — waiting ${retryAfter}s...`);
@@ -132,7 +132,7 @@ const TEXT_PROVIDERS = [
       const short = prompt.slice(0, 1800);
       const url = `https://text.pollinations.ai/${encodeURIComponent(short)}?json=true&seed=${Date.now()%9999}&system=${encodeURIComponent('Reply with valid JSON only, no markdown.')}`;
       for (let attempt = 0; attempt < 2; attempt++) {
-        const r = await fetchWithTimeout(url, {}, 90000); // 90s for slow mobile
+        const r = await fetchWithTimeout(url, {}, 45000); // 45s — compact prompt
         if (r.status === 402 || r.status === 429) {
           const retryAfter = parseInt(r.headers.get('Retry-After') || '35');
           await sleep(retryAfter * 1000);
@@ -165,7 +165,7 @@ const TEXT_PROVIDERS = [
             { role: 'system', content: 'You are an anime story writer. Reply with valid JSON only, no markdown.' },
             { role: 'user',   content: prompt }
           ],
-          max_tokens: 1200,
+          max_tokens: 600,
           temperature: 0.8
         })
       }, 90000);
@@ -195,7 +195,7 @@ const TEXT_PROVIDERS = [
             { role: 'system', content: 'You are an anime story writer. Reply with valid JSON only, no markdown.' },
             { role: 'user',   content: prompt }
           ],
-          max_tokens: 1200
+          max_tokens: 600
         })
       }, 90000);
       if (!r.ok) throw new Error('Kilo ' + r.status);
@@ -227,7 +227,7 @@ const TEXT_PROVIDERS = [
             { role: 'system', content: 'You are an anime story writer. Reply with valid JSON only, no markdown.' },
             { role: 'user',   content: prompt }
           ],
-          max_tokens: 1000
+          max_tokens: 500
         })
       }, 120000); // extra time for community GPU queue
       if (!r.ok) throw new Error('AIHorde ' + r.status);

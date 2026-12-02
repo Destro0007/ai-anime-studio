@@ -60,13 +60,10 @@ const EpisodeEngine = {
       if (last) prevContext = `Previous episode: "${last.title}" — ${last.oneLineSummary||''}. Ended: ${last.cliffhanger||'story continues'}.`;
     } catch {}
 
-    const prompt = `Write episode ${epNum} of anime "${title}".
-Genre: ${gn}. Setting: ${st}. Characters: ${charList}.
-${prevContext}
-${userHint ? 'This episode: '+userHint : epNum===1 ? 'This is the premiere — introduce the world and characters dramatically.' : 'Continue story, raise stakes, end on a cliffhanger.'}
-Return ONLY valid JSON (no markdown, no text before or after):
-{"title":"Episode Title","oneLineSummary":"one sentence what happens","cliffhanger":"exciting hook ending","mood":"tense","scenes":[{"id":"scene_1","setting":"specific place description","mood":"tense","characters":["CharName"],"dialogue":[{"character":"CharName","line":"What they say"}],"action":"Vivid description of what happens visually"}]}
-Write exactly 3 scenes. Keep each dialogue exchange to 2-3 lines max. Be dramatic and exciting.`;
+    // COMPACT prompt — short response = fast on slow mobile connections (2 KB/s seen)
+    const prompt = `Anime "${title}". ${gn}. ${charList}. ${userHint || 'Exciting action scene.'}.
+JSON only: {"title":"T","oneLineSummary":"S","cliffhanger":"C","mood":"tense","scenes":[{"id":"s1","setting":"place","mood":"tense","characters":["Name"],"dialogue":[{"character":"Name","line":"line"}],"action":"action"},{"id":"s2","setting":"place","mood":"tense","characters":["Name"],"dialogue":[{"character":"Name","line":"line"}],"action":"action"}]}
+2 scenes, 1-2 dialogue lines each, short. Respond ONLY with JSON.`;
 
     // ── STEP 3: Generate script ────────────────────────────────────────────
     let episodeData;
