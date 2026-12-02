@@ -1,4 +1,4 @@
-/* AI Anime Studio V5.86 — Starter Pack
+/* AI Anime Studio V5.87 — Starter Pack
    Pre-trains the local vault with 3 example series.
    Runs entirely on the user's device — calls Pollinations from their internet.
    Zero server, zero API key, zero cost. */
@@ -60,19 +60,18 @@ const ESSENTIAL_SPRITES = [
 
 function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 
-// Pollinations endpoint variants — try each on failure
+// Pollinations models — rotated per attempt so 402 on one model tries another
 const POLL_MODELS = ['flux', 'turbo', 'flux-realism'];
 
-async function fetchImageAsDataUrl(prompt, attempt) {
-  const model = POLL_MODELS[(attempt || 0) % POLL_MODELS.length];
+async function fetchImageAsDataUrl(prompt, modelIndex) {
+  const model = POLL_MODELS[(modelIndex || 0) % POLL_MODELS.length];
   const full  = `90s anime art style, cel shading, vibrant colors, no text, no watermark, ${prompt}`;
   const enc   = encodeURIComponent(full);
   const seed  = Math.floor(Math.random() * 999999);
   const url   = `https://image.pollinations.ai/prompt/${enc}?width=384&height=384&seed=${seed}&nologo=true&model=${model}`;
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 90000); // 90s timeout — mobile can be slow
-
+  const timer = setTimeout(() => controller.abort(), 90000); // 90s — mobile 5G can be slow
   try {
     const res = await fetch(url, { signal: controller.signal });
     clearTimeout(timer);
@@ -90,24 +89,33 @@ async function fetchImageAsDataUrl(prompt, attempt) {
   }
 }
 
-// Fetch with auto-retry: 3 attempts, increasing delays, rotating models
+// Smart retry: 5 attempts, exponential back-off, model rotation
+// On 402 (rate-limit): wait 6s then switch model
+// On timeout/network: wait 3s then retry same model
 async function fetchWithRetry(prompt, maxTries) {
-  maxTries = maxTries || 3;
+  maxTries = maxTries || 5;
   let lastErr;
   for (let i = 0; i < maxTries; i++) {
-    if (i > 0) {
-      const delay = 2000 + i * 1500; // 3.5s, 5s between retries
-      await sleep(delay);
-    }
     try {
-      return await fetchImageAsDataUrl(prompt, i);
+      const dataUrl = await fetchImageAsDataUrl(prompt, i);
+      return dataUrl;
     } catch(e) {
       lastErr = e;
-      // 402 = rate limit — wait longer before retry
-      if (e.message.includes('402')) await sleep(3000);
+      const is402     = e.message.includes('402');
+      const isAbort   = e.name === 'AbortError' || e.message.includes('abort');
+      const isNetwork = !is402 && !isAbort;
+      // Back-off strategy:
+      //   attempt 0 fail → wait 4s (402: 8s)
+      //   attempt 1 fail → wait 6s (402: 12s)
+      //   attempt 2 fail → wait 9s (402: 18s)
+      //   attempt 3 fail → wait 13s (402: 26s)
+      const base  = is402 ? 8000 : 4000;
+      const delay = Math.min(base * Math.pow(1.5, i), 30000);
+      console.warn(`[StarterPack] attempt ${i+1} failed (${e.message}) — wait ${Math.round(delay/1000)}s`);
+      await sleep(delay);
     }
   }
-  throw lastErr;
+  throw lastErr; // all retries exhausted — caller logs a skip
 }
 
 const StarterPack = {
@@ -180,11 +188,12 @@ const StarterPack = {
               log(`⚠ skip ${char.name} ${sp.id}: ${e.message}`);
               done++;
             }
-            await sleep(1200);
+            await sleep(2000); // 2s between sprites — avoids 402
           }
 
           await vault.saveCharacter(char.name, { name: char.name, desc: char.desc, sprites });
           log(`💾 Saved: ${char.name} (${Object.values(sprites).filter(Boolean).length} sprites — full sheet fills in background)`);
+          await sleep(3000); // 3s between characters — lets Pollinations rate-limit reset
         }
 
         // Backgrounds
@@ -207,7 +216,7 @@ const StarterPack = {
             log(`⚠ BG skip: ${e.message}`);
             done++;
           }
-          await sleep(1500);
+          await sleep(2500); // 2.5s between backgrounds
         }
       }
 
