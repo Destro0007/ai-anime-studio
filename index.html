@@ -862,11 +862,10 @@ function goTo(pageId) {
     return;
   }
 
-  // ── FIRST LAUNCH: auto-build a demo episode in the background ──────────
-  // Show splash, then immediately kick off a silent background generation.
-  // When it finishes (or errors) we fire a notification.
+  // ── FIRST LAUNCH ONLY: auto-build demo, notify once, never again ───────
   setTimeout(renderLoginProviders, 500);
-  setTimeout(runAutoTest, 1500);
+  const alreadyTested = localStorage.getItem('aas_auto_test_done');
+  if (!alreadyTested) setTimeout(runAutoTest, 1500);
 })();
 
 function sendNotification(title, body, icon) {
@@ -927,6 +926,7 @@ ONLY JSON, no extra text.`;
     // Store for playback
     try { localStorage.setItem('aas_demo_result', JSON.stringify(result)); } catch {}
 
+    localStorage.setItem('aas_auto_test_done', '1');
     sendNotification(
       '✅ AI Anime Studio Ready!',
       `Demo episode "${data.title || 'Shadow Academy Ep.1'}" generated — tap to watch!`,
@@ -935,6 +935,7 @@ ONLY JSON, no extra text.`;
     showDemoBanner(data.title || 'Shadow Academy Ep.1');
 
   } catch (err) {
+    localStorage.setItem('aas_auto_test_done', '1');
     sendNotification(
       '⚠ AI Anime Studio — Test Error',
       String(err?.message || err).slice(0, 100),
