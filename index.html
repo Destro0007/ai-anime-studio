@@ -620,6 +620,59 @@ html,body{background:#06040f;color:#fff;font-family:system-ui,-apple-system,sans
 </div>
 
 <!-- ══════════════════════════════════════════════════════════════════
+     PAGE 7 — ANIMATED PLAYER
+════════════════════════════════════════════════════════════════════ -->
+<div class="page" id="page-player" style="background:#000;overflow:hidden">
+
+  <!-- Full-screen scene canvas -->
+  <div id="playerScene" style="position:relative;width:100%;height:100vh;overflow:hidden">
+
+    <!-- Background image with ken-burns pan -->
+    <div id="playerBg" style="
+      position:absolute;inset:0;background-size:cover;background-position:center;
+      transition:background-image .8s;
+    "></div>
+    <div style="position:absolute;inset:0;background:linear-gradient(to bottom,transparent 30%,#000000cc 100%)"></div>
+
+    <!-- Characters (slide in from sides) -->
+    <div id="playerChars" style="position:absolute;bottom:0;left:0;right:0;display:flex;justify-content:center;align-items:flex-end;gap:16px;padding-bottom:220px"></div>
+
+    <!-- Top bar -->
+    <div style="position:absolute;top:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;padding:48px 16px 16px;background:linear-gradient(to bottom,#000000aa,transparent)">
+      <button onclick="exitPlayer()" style="background:#ffffff15;border:0;color:#fff;border-radius:12px;padding:8px 14px;font-size:16px;cursor:pointer">✕</button>
+      <div id="playerEpLabel" style="font-size:12px;font-weight:800;color:#a78bfa;text-transform:uppercase;letter-spacing:.08em"></div>
+      <div id="playerSceneCounter" style="font-size:11px;color:#475569;font-weight:700"></div>
+    </div>
+
+    <!-- Progress bar -->
+    <div style="position:absolute;top:44px;left:0;right:0;height:3px;background:#ffffff15">
+      <div id="playerProgressBar" style="height:100%;background:linear-gradient(90deg,#7c3aed,#06b6d4);width:0%;transition:width .4s"></div>
+    </div>
+
+    <!-- Dialogue card (bottom) -->
+    <div id="playerDialogue" style="
+      position:absolute;bottom:0;left:0;right:0;
+      padding:16px 20px calc(env(safe-area-inset-bottom,0px) + 20px);
+      background:linear-gradient(to top,#000000ee 80%,transparent);
+    ">
+      <div id="playerSpeaker" style="font-size:11px;font-weight:900;color:#a78bfa;text-transform:uppercase;letter-spacing:.1em;margin-bottom:8px"></div>
+      <div id="playerLine" style="font-size:17px;color:#fff;line-height:1.6;min-height:52px;font-style:italic"></div>
+
+      <!-- Controls -->
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-top:14px">
+        <button id="playerPrevBtn" onclick="playerPrev()" style="background:#ffffff12;border:0;color:#64748b;border-radius:10px;padding:8px 16px;font-size:16px;cursor:pointer">‹</button>
+        <button id="playerPlayBtn" onclick="playerToggle()" style="background:linear-gradient(135deg,#7c3aed,#4f46e5);border:0;color:#fff;border-radius:14px;padding:10px 28px;font-size:15px;font-weight:900;cursor:pointer">⏸ Pause</button>
+        <button id="playerNextBtn" onclick="playerNext()" style="background:#ffffff12;border:0;color:#fff;border-radius:10px;padding:8px 16px;font-size:16px;cursor:pointer">›</button>
+      </div>
+    </div>
+
+    <!-- Scene setting label -->
+    <div id="playerSetting" style="position:absolute;top:80px;left:50%;transform:translateX(-50%);font-size:11px;font-weight:700;color:#ffffff66;white-space:nowrap;letter-spacing:.06em;text-transform:uppercase;background:#00000044;padding:4px 12px;border-radius:20px"></div>
+
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════════════
      PAGE 6 — STUDIO (home / library)
 ════════════════════════════════════════════════════════════════════ -->
 <div class="page" id="page-studio">
@@ -993,8 +1046,7 @@ JSON only: {"title":"T","oneLineSummary":"S","cliffhanger":"C","mood":"tense","s
       } catch(e) { logGen('⚠ Art skip: ' + e.message); }
     }
 
-    setGenUI(85, '🎵', 'Adding music...', '');
-    try { AI.playMusic(data.mood || 'epic'); } catch {}
+    setGenUI(85, '🎬', 'Finishing up...', '');
 
     setGenUI(100, '🎉', 'Episode ready!', '');
     logGen('🎉 Done!', true);
@@ -1049,6 +1101,8 @@ function showResult(result) {
   renderStudio();
 
   goTo('page-result');
+  // Auto-launch animated player after 1 second
+  setTimeout(() => playEpisode(_result), 1000);
 }
 
 function showScene(idx) {
@@ -1300,6 +1354,188 @@ function injectKeyProviders() {
 
 // Auto-inject on load
 setTimeout(injectKeyProviders, 2000);
+
+// ══════════════════════════════════════════════════════════════════════════
+// ANIMATED EPISODE PLAYER
+// ══════════════════════════════════════════════════════════════════════════
+let _player = {
+  result: null,
+  scenes: [],       // flat list: each scene × each dialogue line = one beat
+  beatIdx: 0,
+  playing: false,
+  timer: null,
+  tts: null,
+};
+
+// Build "beats" — one beat = one dialogue line shown with its scene
+function buildBeats(result) {
+  const beats = [];
+  (result.scenes || []).forEach((sc, si) => {
+    const dials = sc.dialogue?.length ? sc.dialogue : [{ character: sc.characters?.[0] || '—', line: sc.action || '...' }];
+    dials.forEach((d, di) => {
+      beats.push({ scene: sc, sceneIdx: si, dial: d, dialIdx: di, isFirst: di === 0 });
+    });
+  });
+  return beats;
+}
+
+function playEpisode(result) {
+  if (!result?.scenes?.length) return;
+  _player.result = result;
+  _player.scenes = buildBeats(result);
+  _player.beatIdx = 0;
+  _player.playing = true;
+
+  document.getElementById('playerEpLabel').textContent = `Episode ${result.episodeNumber || 1} · ${result.title || ''}`;
+  goTo('page-player');
+  renderBeat(0, true);
+  scheduleNext();
+}
+
+function renderBeat(idx, forceSceneLoad) {
+  const beats = _player.scenes;
+  if (!beats.length) return;
+  idx = Math.max(0, Math.min(idx, beats.length - 1));
+  _player.beatIdx = idx;
+  const beat = beats[idx];
+  const sc = beat.scene;
+
+  // Progress bar
+  document.getElementById('playerProgressBar').style.width = ((idx / (beats.length - 1)) * 100) + '%';
+  document.getElementById('playerSceneCounter').textContent = `${idx + 1} / ${beats.length}`;
+  document.getElementById('playerSetting').textContent = sc.setting || '';
+
+  // Background (only reload on scene change)
+  if (forceSceneLoad || beat.isFirst) {
+    const bg = document.getElementById('playerBg');
+    const imgUrl = sc.backgroundUrl || sc.imageUrl || '';
+    if (imgUrl) {
+      bg.style.backgroundImage = `url('${imgUrl}')`;
+    } else {
+      // Gradient fallback based on mood
+      const moodGrads = {
+        tense: 'linear-gradient(135deg,#1a0a0a,#2d1a1a)',
+        epic: 'linear-gradient(135deg,#0a0a2a,#1a0a3a)',
+        sad: 'linear-gradient(135deg,#0a1a2a,#0a0a1a)',
+        happy: 'linear-gradient(135deg,#0a2a1a,#1a2a0a)',
+        default: 'linear-gradient(135deg,#0a0a1a,#1a0a2a)'
+      };
+      bg.style.backgroundImage = '';
+      bg.style.background = moodGrads[sc.mood] || moodGrads.default;
+    }
+    // Ken-burns subtle zoom animation
+    bg.style.animation = 'none';
+    requestAnimationFrame(() => { bg.style.animation = 'kbZoom 8s ease-out forwards'; });
+
+    // Characters: slide in with animation
+    const chars = document.getElementById('playerChars');
+    chars.innerHTML = '';
+    (sc.characters || []).forEach((name, ci) => {
+      const img = _player.result?.charImages?.[name];
+      if (!img) return;
+      const el = document.createElement('img');
+      el.src = img;
+      el.style.cssText = `height:160px;object-fit:contain;filter:drop-shadow(0 8px 32px #000);
+        animation:charSlideIn${ci % 2 === 0 ? 'L' : 'R'} .5s cubic-bezier(.25,.46,.45,.94) forwards;opacity:0`;
+      chars.appendChild(el);
+    });
+  }
+
+  // Speaker & dialogue with typewriter effect
+  const speaker = beat.dial.character || sc.characters?.[0] || '—';
+  const line = beat.dial.line || sc.action || '...';
+  document.getElementById('playerSpeaker').textContent = speaker;
+  typewriterText('playerLine', line, 35);
+
+  // TTS — speak the line
+  speakLine(line);
+
+  // Prev/next button states
+  document.getElementById('playerPrevBtn').style.color = idx > 0 ? '#fff' : '#1e293b';
+  document.getElementById('playerNextBtn').style.color = idx < beats.length - 1 ? '#fff' : '#1e293b';
+}
+
+function typewriterText(elId, text, msPerChar) {
+  const el = document.getElementById(elId);
+  if (!el) return;
+  el.textContent = '';
+  let i = 0;
+  const maxMs = 2000; // cap total time at 2s regardless of length
+  const delay = Math.min(msPerChar, Math.floor(maxMs / (text.length || 1)));
+  clearInterval(el._tw);
+  el._tw = setInterval(() => {
+    el.textContent = text.slice(0, ++i);
+    if (i >= text.length) clearInterval(el._tw);
+  }, delay);
+}
+
+function speakLine(text) {
+  try {
+    if (_player.tts) { _player.tts.cancel?.(); speechSynthesis.cancel(); }
+    if (!text || text.length < 2) return;
+    const u = new SpeechSynthesisUtterance(text);
+    u.rate = 0.95; u.pitch = 1; u.volume = 0.9;
+    // Pick a voice
+    const voices = speechSynthesis.getVoices();
+    const eng = voices.find(v => v.lang.startsWith('en') && !v.name.includes('Google')) || voices[0];
+    if (eng) u.voice = eng;
+    _player.tts = u;
+    speechSynthesis.speak(u);
+  } catch {}
+}
+
+function scheduleNext() {
+  clearTimeout(_player.timer);
+  if (!_player.playing) return;
+  // Duration: ~1s per word + 2s minimum, max 7s
+  const beat = _player.scenes[_player.beatIdx];
+  const words = (beat?.dial?.line || '').split(' ').length;
+  const duration = Math.min(Math.max(words * 400 + 2000, 3000), 7000);
+  _player.timer = setTimeout(() => {
+    if (!_player.playing) return;
+    if (_player.beatIdx < _player.scenes.length - 1) {
+      renderBeat(_player.beatIdx + 1, false);
+      scheduleNext();
+    } else {
+      // Episode finished
+      _player.playing = false;
+      document.getElementById('playerPlayBtn').textContent = '▶ Replay';
+      document.getElementById('playerPlayBtn').onclick = () => { _player.beatIdx = 0; _player.playing = true; renderBeat(0, true); document.getElementById('playerPlayBtn').textContent = '⏸ Pause'; scheduleNext(); };
+    }
+  }, duration);
+}
+
+function playerToggle() {
+  _player.playing = !_player.playing;
+  document.getElementById('playerPlayBtn').textContent = _player.playing ? '⏸ Pause' : '▶ Play';
+  if (_player.playing) { renderBeat(_player.beatIdx, false); scheduleNext(); }
+  else { clearTimeout(_player.timer); speechSynthesis.cancel(); }
+}
+
+function playerNext() {
+  clearTimeout(_player.timer);
+  speechSynthesis.cancel();
+  if (_player.beatIdx < _player.scenes.length - 1) {
+    renderBeat(_player.beatIdx + 1, false);
+    if (_player.playing) scheduleNext();
+  }
+}
+
+function playerPrev() {
+  clearTimeout(_player.timer);
+  speechSynthesis.cancel();
+  if (_player.beatIdx > 0) {
+    renderBeat(_player.beatIdx - 1, false);
+    if (_player.playing) scheduleNext();
+  }
+}
+
+function exitPlayer() {
+  _player.playing = false;
+  clearTimeout(_player.timer);
+  speechSynthesis.cancel();
+  goTo('page-result');
+}
 
 // ══════════════════════════════════════════════════════════════════════════
 // BACK BUTTON (Android)
