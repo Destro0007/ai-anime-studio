@@ -37,15 +37,17 @@ jobs:
 
           cp index.html \
              asset-vault.js weather-canvas.js character-sheet.js starter-pack.js \
-             ai-providers.js series-memory.js episode-engine.js voice-cast.js \
-             camera-director.js character-art.js episode-export.js youtube-upload.js \
-             lip-sync.js transitions.js sfx-library.js auto-schedule.js \
-             season-planner.js episode-library.js emotion-particles.js music-engine.js \
-             character-wizard.js continuity-guard.js story-bible.js live-preview.js \
-             thumbnail-gen.js social-poster.js voice-director.js \
+             key-manager.js oauth-login.js ai-providers.js series-memory.js episode-engine.js \
+             voice-cast.js camera-director.js character-art.js episode-export.js \
+             youtube-upload.js lip-sync.js transitions.js sfx-library.js \
+             auto-schedule.js season-planner.js episode-library.js emotion-particles.js \
+             music-engine.js character-wizard.js continuity-guard.js story-bible.js \
+             live-preview.js thumbnail-gen.js social-poster.js voice-director.js \
              studio.js rig.js rig-engine.js asset-pipeline.js \
              service-worker.js manifest.webmanifest icon.svg \
-             android/app/src/main/assets/
+             android/app/src/main/assets/ 2>/dev/null || true
+          # Copy only files that exist
+          for f in key-manager.js oauth-login.js; do [ -f "$f" ] && cp "$f" android/app/src/main/assets/ || true; done
 
       - name: Write Gradle files
         run: |
@@ -78,8 +80,8 @@ jobs:
                   applicationId "com.destro0007.aianime"
                   minSdk 21
                   targetSdk 34
-                  versionCode 593
-                  versionName "5.93"
+                  versionCode 594
+                  versionName "5.94"
               }
               buildTypes { debug { } }
               compileOptions {
@@ -89,6 +91,7 @@ jobs:
           }
           dependencies {
               implementation 'androidx.appcompat:appcompat:1.6.1'
+              implementation 'androidx.browser:browser:1.7.0'
           }
           EOF
 
@@ -124,33 +127,86 @@ jobs:
                   android:icon="@mipmap/ic_launcher"
                   android:theme="@style/Theme.AppCompat.NoActionBar"
                   android:hardwareAccelerated="true">
+
+                  <!-- Main activity — hosts the WebView -->
                   <activity
                       android:name=".MainActivity"
                       android:exported="true"
+                      android:launchMode="singleTask"
                       android:screenOrientation="portrait"
                       android:configChanges="orientation|screenSize|keyboardHidden">
                       <intent-filter>
                           <action android:name="android.intent.action.MAIN"/>
                           <category android:name="android.intent.category.LAUNCHER"/>
                       </intent-filter>
+                      <!-- OAuth redirect deep link: aianime://oauth?code=... -->
+                      <intent-filter android:autoVerify="false">
+                          <action android:name="android.intent.action.VIEW"/>
+                          <category android:name="android.intent.category.DEFAULT"/>
+                          <category android:name="android.intent.category.BROWSABLE"/>
+                          <data android:scheme="aianime" android:host="oauth"/>
+                      </intent-filter>
                   </activity>
+
               </application>
           </manifest>
           EOF
 
-          cat > android/app/src/main/java/com/destro0007/aianime/MainActivity.java << 'EOF'
+          cat > android/app/src/main/java/com/destro0007/aianime/MainActivity.java << 'JAVA_EOF'
           package com.destro0007.aianime;
 
           import android.app.Activity;
+          import android.content.Intent;
+          import android.net.Uri;
           import android.os.Bundle;
+          import android.webkit.JavascriptInterface;
           import android.webkit.WebChromeClient;
           import android.webkit.WebSettings;
           import android.webkit.WebView;
           import android.webkit.WebViewClient;
           import android.view.WindowManager;
+          import androidx.browser.customtabs.CustomTabsIntent;
 
           public class MainActivity extends Activity {
               private WebView webView;
+
+              // ── JS Bridge: JavaScript calls these methods directly ─────────────────
+              public class AndroidBridge {
+
+                  // Open Chrome Custom Tab for OAuth — looks like the real browser
+                  // JS calls: Android.openOAuth("https://accounts.google.com/o/oauth2/...")
+                  @JavascriptInterface
+                  public void openOAuth(String url) {
+                      runOnUiThread(() -> {
+                          try {
+                              CustomTabsIntent cct = new CustomTabsIntent.Builder()
+                                  .setShowTitle(true)
+                                  .build();
+                              cct.launchUrl(MainActivity.this, Uri.parse(url));
+                          } catch (Exception e) {
+                              // Fallback: plain browser intent
+                              Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+                              startActivity(i);
+                          }
+                      });
+                  }
+
+                  // Share text/URL to WhatsApp, Instagram, etc.
+                  @JavascriptInterface
+                  public void share(String text, String title) {
+                      runOnUiThread(() -> {
+                          Intent intent = new Intent(Intent.ACTION_SEND);
+                          intent.setType("text/plain");
+                          intent.putExtra(Intent.EXTRA_TEXT, text);
+                          intent.putExtra(Intent.EXTRA_SUBJECT, title != null ? title : "");
+                          startActivity(Intent.createChooser(intent, "Share via"));
+                      });
+                  }
+
+                  // Returns "android" so JS knows it's running as an APK
+                  @JavascriptInterface
+                  public String getPlatform() { return "android"; }
+              }
 
               @Override
               protected void onCreate(Bundle savedInstanceState) {
@@ -158,15 +214,52 @@ jobs:
                   getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                   webView = new WebView(this);
                   setContentView(webView);
+
                   WebSettings s = webView.getSettings();
                   s.setJavaScriptEnabled(true);
                   s.setDomStorageEnabled(true);
+                  s.setDatabaseEnabled(true);
                   s.setAllowFileAccessFromFileURLs(true);
                   s.setAllowUniversalAccessFromFileURLs(true);
                   s.setMediaPlaybackRequiresUserGesture(false);
+                  s.setCacheMode(WebSettings.LOAD_DEFAULT);
+
+                  // Attach JS bridge — JS accesses it as window.Android.*
+                  webView.addJavascriptInterface(new AndroidBridge(), "Android");
+
                   webView.setWebChromeClient(new WebChromeClient());
                   webView.setWebViewClient(new WebViewClient());
                   webView.loadUrl("file:///android_asset/index.html");
+
+                  // Handle OAuth redirect if app was launched from deep link
+                  handleOAuthIntent(getIntent());
+              }
+
+              // Called when Chrome redirects back to aianime://oauth?...
+              @Override
+              protected void onNewIntent(Intent intent) {
+                  super.onNewIntent(intent);
+                  handleOAuthIntent(intent);
+              }
+
+              private void handleOAuthIntent(Intent intent) {
+                  if (intent == null) return;
+                  Uri data = intent.getData();
+                  if (data == null) return;
+                  if (!"aianime".equals(data.getScheme())) return;
+
+                  // Pass the full redirect URL to JavaScript
+                  // JS handles token extraction from the URL
+                  String redirectUrl = data.toString();
+                  String escaped = redirectUrl.replace("'", "\\'");
+                  if (webView != null) {
+                      webView.post(() ->
+                          webView.evaluateJavascript(
+                              "window.handleOAuthRedirect && window.handleOAuthRedirect('" + escaped + "')",
+                              null
+                          )
+                      );
+                  }
               }
 
               @Override
@@ -175,7 +268,7 @@ jobs:
                   else super.onBackPressed();
               }
           }
-          EOF
+          JAVA_EOF
 
           cat > android/app/src/main/res/values/strings.xml << 'EOF'
           <?xml version="1.0" encoding="utf-8"?>
@@ -218,7 +311,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: AI-Anime-Studio-V5.93
+          name: AI-Anime-Studio-V5.94
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30

@@ -549,6 +549,7 @@ body.cinematic #letterboxTop,body.cinematic #letterboxBottom{opacity:1}
 <script src="character-sheet.js"></script>
 <script src="starter-pack.js"></script>
 <script src="key-manager.js"></script>
+<script src="oauth-login.js"></script>
 <script src="ai-providers.js"></script>
 <script src="series-memory.js"></script>
 <script src="episode-engine.js"></script>
@@ -607,6 +608,22 @@ document.getElementById('pluginPanel').addEventListener('click', function(e) {
   if (e.target === this) closePluginPanel();
 });
 
+// Setup OAuth callbacks once
+(function setupOAuth() {
+  if (!window.OAuthLogin) { setTimeout(setupOAuth, 500); return; }
+  OAuthLogin.onSuccess = function({ providerId, email }) {
+    toast(`✅ Signed in as ${email}! AI power unlocked 🚀`, 4000);
+    renderPluginPanel();
+    injectKeyProviders();
+  };
+  OAuthLogin.onError = function(msg) {
+    toast('⚠ ' + msg, 5000);
+  };
+  OAuthLogin.onProgress = function(msg) {
+    toast(msg, 2000);
+  };
+})();
+
 function renderPluginPanel() {
   if (!window.KeyManager) return;
   const statuses = KeyManager.getStatus();
@@ -628,6 +645,48 @@ function renderPluginPanel() {
   const container = document.getElementById('pluginProviderCards');
   if (!container) return;
   container.innerHTML = '';
+
+  // ── OAuth section (Sign in with Google) ───────────────────────────────
+  if (window.OAuthLogin) {
+    const oauthStatuses = OAuthLogin.getStatus();
+    const oauthSection  = document.createElement('div');
+    oauthSection.innerHTML = `<div style="font-size:11px;font-weight:800;color:#64748b;text-transform:uppercase;letter-spacing:.08em;margin:0 0 10px">🔐 One-Tap Sign In</div>`;
+
+    oauthStatuses.forEach(os => {
+      const card = document.createElement('div');
+      card.style.cssText = `
+        background:#0f172a;border-radius:18px;padding:14px 16px;margin-bottom:10px;
+        border:2px solid ${os.loggedIn ? os.color + '55' : '#ffffff10'};
+        display:flex;align-items:center;justify-content:space-between;gap:12px;
+      `;
+      const leftHtml = `
+        <div style="display:flex;align-items:center;gap:10px;flex:1">
+          <div style="width:36px;height:36px;border-radius:10px;background:${os.color}22;border:1px solid ${os.color}44;display:flex;align-items:center;justify-content:center;font-size:20px">${os.emoji}</div>
+          <div>
+            <div style="font-size:13px;font-weight:900;color:#f1f5f9">Sign in with ${os.name}</div>
+            ${os.loggedIn
+              ? `<div style="font-size:10px;color:#34d399;margin-top:1px">✅ ${os.email}</div>`
+              : `<div style="font-size:10px;color:#64748b;margin-top:1px">${os.howTo.split('—')[0].trim()}</div>`
+            }
+          </div>
+        </div>
+      `;
+      const rightHtml = os.loggedIn
+        ? `<button onclick="oauthLogout('${os.id}')" style="background:#ef444422;border:1px solid #ef444444;color:#f87171;border-radius:10px;padding:7px 12px;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap">Sign Out</button>`
+        : `<button onclick="oauthLogin('${os.id}')" style="background:linear-gradient(135deg,${os.color},${os.color}bb);border:0;color:#fff;border-radius:10px;padding:8px 14px;font-size:12px;font-weight:900;cursor:pointer;white-space:nowrap">${os.emoji} Sign In</button>`;
+      card.innerHTML = leftHtml + rightHtml;
+      oauthSection.appendChild(card);
+    });
+
+    // Note about how it works
+    const note = document.createElement('div');
+    note.style.cssText = 'background:#7c3aed15;border:1px solid #7c3aed33;border-radius:12px;padding:10px 12px;margin-bottom:14px';
+    note.innerHTML = `<div style="font-size:11px;color:#a78bfa;line-height:1.6">
+      <strong>How it works:</strong> Tapping Sign In opens Chrome — the same browser you use for Gmail. Pick your Google account. The app gets access to Gemini AI only — it cannot read your emails or personal data.
+    </div>`;
+    oauthSection.appendChild(note);
+    container.appendChild(oauthSection);
+  }
 
   // Group: Text providers first, then Image
   const textProvs = statuses.filter(s => s.type === 'text');
@@ -776,6 +835,19 @@ function resetPluginKeys(providerId) {
 
 function saveAccountId(providerId, value) {
   KeyManager.setAccountId(providerId, value);
+}
+
+function oauthLogin(providerId) {
+  if (!window.OAuthLogin) { toast('⚠ OAuth not loaded'); return; }
+  OAuthLogin.login(providerId).catch(e => toast('⚠ ' + e.message));
+}
+
+function oauthLogout(providerId) {
+  if (!window.OAuthLogin) return;
+  OAuthLogin.logout(providerId);
+  toast('👋 Signed out');
+  renderPluginPanel();
+  injectKeyProviders();
 }
 
 function exportPluginKeys() {
