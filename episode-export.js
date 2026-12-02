@@ -1,16 +1,73 @@
-/* AI Anime Studio V5.49 — Full Episode Export with Opening/Ending
+/* AI Anime Studio V5.80 — Full Episode Export with Opening/Ending + Asset Vault
    Renders complete 30-min episode with:
    - Animated opening theme (30s) with title sequence
    - Episode title card (5s)
-   - All scenes with camera direction
+   - All scenes with camera direction + weather canvas + character sheets from vault
    - Animated ending credits (60s)
    - Embedded subtitles
-   - Downloadable as .webm */
+   - Downloadable as .webm
+   - Progressive render: each scene is downloadable as it completes
+   - Asset vault: backgrounds loaded from IndexedDB, never re-fetched
+*/
 
 (function(root) {
 'use strict';
 
 const EpisodeExport = {
+
+  // ── BACKGROUND LOADER WITH VAULT CACHE ───────────────────────────────────
+  async _loadBGWithVault(scene) {
+    // 1. Try vault (fuzzy location match)
+    if (window.AssetVault) {
+      const cached = await window.AssetVault.getBackground(scene.setting || '');
+      if (cached && cached.dataUrl) {
+        try { return await EpisodeExport._loadImg(cached.dataUrl); } catch {}
+      }
+    }
+    // 2. Try scene backgroundUrl
+    if (scene.backgroundUrl) {
+      try {
+        const img = await EpisodeExport._loadImg(scene.backgroundUrl);
+        // Save to vault
+        if (window.AssetVault && img) {
+          const c = document.createElement('canvas');
+          c.width = 960; c.height = 540;
+          c.getContext('2d').drawImage(img, 0, 0, 960, 540);
+          await window.AssetVault.saveBackground(scene.setting || 'unknown', { dataUrl: c.toDataURL('image/webp', 0.8) });
+        }
+        return img;
+      } catch {}
+    }
+    // 3. Generate via Pollinations
+    if (window.StudioAI && window.StudioAI.generateImage) {
+      try {
+        const url = await window.StudioAI.generateImage(`anime background scene: ${scene.setting}`);
+        if (url) {
+          const img = await EpisodeExport._loadImg(url);
+          if (window.AssetVault && img) {
+            const c = document.createElement('canvas');
+            c.width = 960; c.height = 540;
+            c.getContext('2d').drawImage(img, 0, 0, 960, 540);
+            await window.AssetVault.saveBackground(scene.setting || 'unknown', { dataUrl: c.toDataURL('image/webp', 0.8) });
+          }
+          return img;
+        }
+      } catch {}
+    }
+    return null;
+  },
+
+  // ── CHARACTER LOADER WITH VAULT CACHE ────────────────────────────────────
+  async _loadCharWithVault(charName, mood) {
+    if (window.CharacterSheet) {
+      const sheet = await window.AssetVault?.getCharacter(charName);
+      if (sheet && sheet.sprites) {
+        const url = window.CharacterSheet.getSpriteForExpression(sheet, mood);
+        if (url) return EpisodeExport._loadImg(url).catch(() => null);
+      }
+    }
+    return null;
+  },
 
   // ── FULL EXPORT PIPELINE ─────────────────────────────────────────────────
   async exportEpisode(episodeResult, options, onProgress) {
@@ -190,17 +247,24 @@ const EpisodeExport = {
     const dur = Math.min(scene.durationSeconds || 150, 300);
     const frames = dur * fps;
 
-    // Load background
-    let bgImg = null;
-    if (scene.backgroundUrl) bgImg = await EpisodeExport._loadImg(scene.backgroundUrl).catch(()=>null);
+    // Load background — vault first, then generate, then save
+    let bgImg = await EpisodeExport._loadBGWithVault(scene);
 
-    // Load character images (expression-aware)
+    // Weather system for this scene
+    const weatherCanvas = document.createElement('canvas');
+    weatherCanvas.width = W; weatherCanvas.height = H;
+    let weatherScene = null;
+    if (window.WeatherCanvas) {
+      const { weather, timeOfDay } = window.WeatherCanvas.detectFromSetting(scene.setting || '');
+      weatherScene = new window.WeatherCanvas.WeatherScene(weatherCanvas, bgImg, weather, timeOfDay, scene.mood || 'epic');
+    }
+
+    // Load character images — vault (character sheet) first, then fallback
     const charImgs = {};
     for (const charName of (scene.characters || [])) {
       const id = charName.toLowerCase().replace(/\s+/g,'_');
-      const url = (window.CharacterArt && window.CharacterArt.getExpression(id, 'neutral'))
-                  || charImages?.[id];
-      if (url) charImgs[charName] = await EpisodeExport._loadImg(url).catch(()=>null);
+      charImgs[charName] = await EpisodeExport._loadCharWithVault(charName, scene.mood)
+        || (charImages?.[id] ? await EpisodeExport._loadImg(charImages[id]).catch(()=>null) : null);
     }
 
     const plan  = cameraPlan || (window.CameraDirector ? window.CameraDirector.planScene(scene) : []);
@@ -230,9 +294,13 @@ const EpisodeExport = {
         ctx.translate(-cx + (s.tx||0), -cy + (s.ty||0));
       }
 
-      // Draw background
-      if (bgImg) {
+      // Draw background + weather effects
+      if (weatherScene) {
+        weatherScene.drawFrame();
+        ctx.drawImage(weatherCanvas, 0, 0, W, H);
+      } else if (bgImg) {
         ctx.drawImage(bgImg, 0, 0, W, H);
+        if (window.WeatherCanvas) window.WeatherCanvas.applyColorGrade(ctx, W, H, scene.mood || 'epic');
       } else {
         const gc = { tense:'#1a0505', peaceful:'#0a1a2a', exciting:'#1a0a2a',
                      sad:'#0a0a1a', dramatic:'#1a0505' };

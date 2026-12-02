@@ -36,6 +36,7 @@ jobs:
           mkdir -p android/gradle/wrapper
 
           cp index.html \
+             asset-vault.js weather-canvas.js character-sheet.js \
              ai-providers.js series-memory.js episode-engine.js voice-cast.js \
              camera-director.js character-art.js episode-export.js youtube-upload.js \
              lip-sync.js transitions.js sfx-library.js auto-schedule.js \
@@ -77,8 +78,8 @@ jobs:
                   applicationId "com.destro0007.aianime"
                   minSdk 21
                   targetSdk 34
-                  versionCode 570
-                  versionName "5.70"
+                  versionCode 580
+                  versionName "5.80"
               }
               buildTypes { debug { } }
               compileOptions {
@@ -217,7 +218,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: AI-Anime-Studio-V5.70
+          name: AI-Anime-Studio-V5.80
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30

@@ -1,6 +1,7 @@
-/* AI Anime Studio V5.70 — Episode Engine
+/* AI Anime Studio V5.80 — Episode Engine
    Full zero-key episode generation pipeline:
-   Script → Character Art → Scene Images → Voice → Music → Result */
+   Script → Character Sheet (vault) → Scene BG (vault) → Voice → Music → Result
+   Asset Vault: generate once, reuse forever across all episodes. */
 
 (function(root) {
 'use strict';
@@ -91,45 +92,87 @@ Write exactly 3 scenes. Keep each dialogue exchange to 2-3 lines max. Be dramati
       return;
     }
 
-    // ── STEP 4: Character art (Pollinations, no key) ──────────────────────
-    cb.onLog('🎨 Drawing character art...');
-    cb.onProgress(35);
+    // ── STEP 4: Character sheets (vault first, generate if new) ──────────
+    cb.onLog('🎨 Loading character art...');
+    cb.onProgress(30);
 
     const charImages = {};
+    const vault = root.AssetVault;
+
     if (characters && characters.length > 0) {
-      // Draw first 2 characters only (speed)
-      const toRender = characters.slice(0, 2);
+      await vault?.init?.();
+      const toRender = characters.slice(0, 4); // up to 4 characters
       for (const ch of toRender) {
         try {
-          const name = typeof ch === 'string' ? ch : ch.name;
-          const desc = typeof ch === 'string' ? '' : (ch.description || '');
-          const { url } = await AI.generateImage(
-            `anime character portrait, ${name}, ${desc}, ${gn} style, full body, white background`,
-            msg => cb.onLog(msg)
-          );
-          charImages[name] = url;
-          cb.onLog(`✅ Art: ${name}`);
+          const name = typeof ch === 'string' ? ch.split(',')[0].trim() : (ch.name || String(ch));
+          const desc = typeof ch === 'string' ? ch.split(',').slice(1).join(',').trim() : (ch.description || '');
+
+          // Check vault — if 11 sprites cached, use them (zero API calls)
+          const cached = vault ? await vault.getCharacter(name) : null;
+          if (cached && cached.sprites && Object.keys(cached.sprites).length >= 5) {
+            cb.onLog(`♻️ ${name} loaded from vault`);
+            const spriteUrl = cached.sprites['angle_front'] || cached.sprites['expr_neutral'];
+            if (spriteUrl) charImages[name] = spriteUrl;
+          } else if (root.CharacterSheet) {
+            // Generate full 11-sprite sheet and cache forever
+            cb.onLog(`🖌️ Generating character sheet for ${name}...`);
+            const sheet = await root.CharacterSheet.generate(name, desc, msg => cb.onLog(msg));
+            if (sheet && sheet.sprites) {
+              const spriteUrl = sheet.sprites['angle_front'] || sheet.sprites['expr_neutral'];
+              if (spriteUrl) charImages[name] = spriteUrl;
+            }
+          } else {
+            // Fallback: single image
+            const { url } = await AI.generateImage(
+              `anime character portrait, ${name}, ${desc}, ${gn} style, full body, transparent background`,
+              msg => cb.onLog(msg)
+            );
+            charImages[name] = url;
+            cb.onLog(`✅ Art: ${name}`);
+          }
         } catch(e) { cb.onLog('⚠ Art skip: ' + e.message); }
-        cb.onProgress(40);
+        cb.onProgress(35 + toRender.indexOf(ch) * 5);
       }
     }
 
-    // ── STEP 5: Scene images ───────────────────────────────────────────────
-    cb.onLog('🌄 Generating scene images...');
+    // ── STEP 5: Scene backgrounds (vault first, generate if new) ─────────
+    cb.onLog('🌄 Loading scene backgrounds...');
     cb.onProgress(50);
 
     for (let i = 0; i < episodeData.scenes.length; i++) {
       const sc = episodeData.scenes[i];
       try {
-        const { url } = await AI.generateImage(
-          `anime scene, ${sc.setting||st}, ${sc.mood||'dramatic'} mood, ${gn} style, cinematic lighting`,
-          msg => cb.onLog(msg)
-        );
-        sc.imageUrl = url;
+        // Check vault via fuzzy match — saves Pollinations call if location seen before
+        const cachedBG = vault ? await vault.getBackground(sc.setting || '') : null;
+        if (cachedBG && cachedBG.dataUrl) {
+          sc.backgroundUrl = cachedBG.dataUrl;
+          sc.imageUrl      = cachedBG.dataUrl;
+          cb.onLog(`♻️ BG from vault: ${sc.setting}`);
+        } else {
+          const { url } = await AI.generateImage(
+            `anime scene background, ${sc.setting||st}, ${sc.mood||'dramatic'} mood, ${gn} style, cinematic lighting, no characters`,
+            msg => cb.onLog(msg)
+          );
+          sc.backgroundUrl = url;
+          sc.imageUrl      = url;
+          // Save to vault so future episodes with same location skip generation
+          if (vault && url) {
+            await vault.saveBackground(sc.setting || 'unknown', { dataUrl: url });
+            cb.onLog(`💾 BG saved to vault: ${sc.setting}`);
+          }
+          cb.onLog(`✅ Scene ${i+1} art done`);
+        }
         cb.onSceneReady(sc, i);
-        cb.onLog(`✅ Scene ${i+1} art done`);
       } catch(e) { cb.onLog('⚠ Scene art skip: ' + e.message); }
       cb.onProgress(50 + Math.round((i+1)/episodeData.scenes.length * 20));
+    }
+
+    // Log vault savings
+    if (vault) {
+      try {
+        const stats = await vault.getStats();
+        cb.onLog(`📦 Vault: ${stats.characters} chars, ${stats.backgrounds} BGs, ~${stats.savedCalls} API calls saved`);
+      } catch {}
     }
 
     // ── STEP 6: Background music ───────────────────────────────────────────
