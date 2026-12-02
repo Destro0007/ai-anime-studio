@@ -328,7 +328,10 @@ body.cinematic #letterboxTop,body.cinematic #letterboxBottom{opacity:1}
       <div class="logoSub">Make your own anime ✨</div>
     </div>
   </div>
-  <button class="settingsBtn" onclick="openDrawer()">⚙️</button>
+  <div style="position:absolute;right:10px;top:50%;transform:translateY(-50%);display:flex;gap:6px">
+    <button class="settingsBtn" onclick="openPluginPanel()" style="font-size:16px;padding:7px 9px" title="AI Plugins">🔌</button>
+    <button class="settingsBtn" onclick="openDrawer()">⚙️</button>
+  </div>
 </header>
 
 <!-- API KEY OVERLAY -->
@@ -484,11 +487,68 @@ body.cinematic #letterboxTop,body.cinematic #letterboxBottom{opacity:1}
 <div id="achievementToast">🏆 Achievement Unlocked!</div>
 <canvas id="confettiCanvas"></canvas>
 
+<!-- AI PLUGIN PANEL ─────────────────────────────────────────────────── -->
+<div id="pluginPanel" style="
+  display:none;position:fixed;inset:0;z-index:2000;
+  background:#000000cc;backdrop-filter:blur(8px);
+  overflow-y:auto;-webkit-overflow-scrolling:touch;
+">
+  <div style="
+    max-width:440px;margin:0 auto;padding:16px;min-height:100vh;
+  ">
+    <!-- Header -->
+    <div style="
+      display:flex;align-items:center;justify-content:space-between;
+      padding:16px 0 12px;
+    ">
+      <div>
+        <div style="font-size:22px;font-weight:900;background:linear-gradient(90deg,#a78bfa,#06b6d4);-webkit-background-clip:text;-webkit-text-fill-color:transparent">
+          🔌 AI Plugin Store
+        </div>
+        <div style="font-size:11px;color:#64748b;margin-top:2px">Add keys = more AI power. Auto-switches when one runs out.</div>
+      </div>
+      <button onclick="closePluginPanel()" style="
+        background:#ffffff15;border:0;color:#94a3b8;border-radius:12px;
+        padding:8px 14px;font-size:14px;cursor:pointer;font-weight:700;
+      ">✕ Close</button>
+    </div>
+
+    <!-- Free tier notice -->
+    <div style="
+      background:#05966915;border:1px solid #05966944;border-radius:16px;
+      padding:12px 14px;margin-bottom:16px;
+    ">
+      <div style="font-size:13px;font-weight:800;color:#34d399;margin-bottom:4px">✅ Always Free Without Keys</div>
+      <div style="font-size:11px;color:#64748b;line-height:1.5">
+        6 built-in keyless AI providers already work. Keys = bonus capacity. When one key hits its limit, the app automatically tries your next key — then falls back to free providers. Zero data leaves your phone.
+      </div>
+    </div>
+
+    <!-- Active status bar -->
+    <div id="pluginStatusBar" style="
+      background:#0f172a;border-radius:16px;padding:12px 14px;margin-bottom:16px;
+      border:1px solid #ffffff10;
+    ">
+      <div style="font-size:11px;color:#64748b;margin-bottom:8px;font-weight:700;text-transform:uppercase;letter-spacing:.05em">Active Providers</div>
+      <div id="pluginStatusList" style="display:flex;flex-wrap:wrap;gap:6px">
+        <span style="font-size:12px;color:#475569">Loading...</span>
+      </div>
+    </div>
+
+    <!-- Provider cards container -->
+    <div id="pluginProviderCards"></div>
+
+    <!-- Bottom padding -->
+    <div style="height:30px"></div>
+  </div>
+</div>
+
 <!-- SCRIPTS -->
 <script src="asset-vault.js"></script>
 <script src="weather-canvas.js"></script>
 <script src="character-sheet.js"></script>
 <script src="starter-pack.js"></script>
+<script src="key-manager.js"></script>
 <script src="ai-providers.js"></script>
 <script src="series-memory.js"></script>
 <script src="episode-engine.js"></script>
@@ -526,6 +586,243 @@ let _result  = null;
 let _keyPend = null;
 let _genre   = 'action fantasy';
 let _animReq = null;
+
+// ══════════════════════════════════════════════════════════════════════════
+// 🔌 AI PLUGIN PANEL — multi-key rotation, in-app login to AI providers
+// ══════════════════════════════════════════════════════════════════════════
+
+function openPluginPanel() {
+  document.getElementById('pluginPanel').style.display = 'block';
+  document.body.style.overflow = 'hidden';
+  renderPluginPanel();
+}
+
+function closePluginPanel() {
+  document.getElementById('pluginPanel').style.display = 'none';
+  document.body.style.overflow = '';
+}
+
+// Close on background tap
+document.getElementById('pluginPanel').addEventListener('click', function(e) {
+  if (e.target === this) closePluginPanel();
+});
+
+function renderPluginPanel() {
+  if (!window.KeyManager) return;
+  const statuses = KeyManager.getStatus();
+
+  // Update status bar
+  const bar = document.getElementById('pluginStatusList');
+  if (bar) {
+    const activeProviders = statuses.filter(s => s.activeCount > 0);
+    if (activeProviders.length === 0) {
+      bar.innerHTML = '<span style="font-size:12px;color:#475569">No keys added — using free built-in AI ✅</span>';
+    } else {
+      bar.innerHTML = activeProviders.map(s =>
+        `<span style="background:${s.color}22;border:1px solid ${s.color}55;border-radius:10px;padding:3px 10px;font-size:11px;font-weight:800;color:${s.color}">${s.emoji} ${s.name.split(' ')[0]} ×${s.activeCount}</span>`
+      ).join('');
+    }
+  }
+
+  // Build provider cards
+  const container = document.getElementById('pluginProviderCards');
+  if (!container) return;
+  container.innerHTML = '';
+
+  // Group: Text providers first, then Image
+  const textProvs = statuses.filter(s => s.type === 'text');
+  const imgProvs  = statuses.filter(s => s.type === 'image');
+
+  function renderSection(title, emoji, providers) {
+    const section = document.createElement('div');
+    section.innerHTML = `<div style="font-size:11px;font-weight:800;color:#64748b;text-transform:uppercase;letter-spacing:.08em;margin:16px 0 10px">${emoji} ${title}</div>`;
+    providers.forEach(s => {
+      section.appendChild(buildProviderCard(s));
+    });
+    container.appendChild(section);
+  }
+
+  renderSection('Text AI Providers', '✍️', textProvs);
+  renderSection('Image AI Providers', '🎨', imgProvs);
+
+  // Export/Import row
+  const ioRow = document.createElement('div');
+  ioRow.style.cssText = 'display:flex;gap:10px;margin-top:16px';
+  ioRow.innerHTML = `
+    <button onclick="exportPluginKeys()" style="flex:1;background:#0f172a;border:1px solid #ffffff15;color:#94a3b8;border-radius:12px;padding:12px;font-size:12px;font-weight:700;cursor:pointer">
+      📤 Export Keys Backup
+    </button>
+    <button onclick="importPluginKeys()" style="flex:1;background:#0f172a;border:1px solid #ffffff15;color:#94a3b8;border-radius:12px;padding:12px;font-size:12px;font-weight:700;cursor:pointer">
+      📥 Import Keys
+    </button>
+  `;
+  container.appendChild(ioRow);
+}
+
+function buildProviderCard(s) {
+  const card = document.createElement('div');
+  card.style.cssText = `
+    background:#0f172a;border-radius:20px;padding:16px;margin-bottom:12px;
+    border:2px solid ${s.activeCount > 0 ? s.color + '55' : '#ffffff10'};
+    transition:border-color .3s;
+  `;
+
+  // Status badge
+  const statusBadge = s.activeCount > 0
+    ? `<span style="background:#05966922;border:1px solid #05966944;border-radius:8px;padding:2px 8px;font-size:10px;font-weight:800;color:#34d399">✅ ${s.activeCount} active</span>`
+    : s.keyCount > 0
+    ? `<span style="background:#ef444422;border:1px solid #ef444444;border-radius:8px;padding:2px 8px;font-size:10px;font-weight:800;color:#f87171">⚠ All exhausted</span>`
+    : `<span style="background:#ffffff08;border:1px solid #ffffff15;border-radius:8px;padding:2px 8px;font-size:10px;font-weight:800;color:#475569">Not set</span>`;
+
+  card.innerHTML = `
+    <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:10px">
+      <div style="display:flex;align-items:center;gap:10px">
+        <div style="width:38px;height:38px;border-radius:12px;background:${s.color}22;border:1px solid ${s.color}44;display:flex;align-items:center;justify-content:center;font-size:20px">${s.emoji}</div>
+        <div>
+          <div style="font-size:14px;font-weight:900;color:#f1f5f9">${s.name}</div>
+          <div style="font-size:10px;color:#64748b;margin-top:1px">${s.freeLimit}</div>
+        </div>
+      </div>
+      ${statusBadge}
+    </div>
+
+    ${s.keyCount > 0 ? buildKeyList(s) : ''}
+
+    ${s.needsAccountId ? `
+    <div style="margin-bottom:10px">
+      <div style="font-size:11px;color:#94a3b8;margin-bottom:6px;font-weight:700">Account ID <span style="color:#64748b;font-weight:400">(required)</span></div>
+      <input id="plugin_acct_${s.id}" placeholder="Cloudflare Account ID..." value="${s.accountId||''}"
+        style="width:100%;background:#020617;color:#fff;border:1px solid #ffffff15;border-radius:10px;padding:9px 12px;font-size:12px;font-family:inherit"
+        oninput="saveAccountId('${s.id}', this.value)">
+    </div>` : ''}
+
+    <div style="display:flex;gap:8px;align-items:flex-end">
+      <div style="flex:1">
+        <div style="font-size:11px;color:#94a3b8;margin-bottom:6px;font-weight:700">Add API Key</div>
+        <input id="plugin_input_${s.id}" type="password"
+          placeholder="Paste key here..."
+          style="width:100%;background:#020617;color:#fff;border:1px solid #ffffff15;border-radius:10px;padding:9px 12px;font-size:12px;font-family:inherit;margin-bottom:0"
+          onkeydown="if(event.key==='Enter')addPluginKey('${s.id}')">
+      </div>
+      <button onclick="addPluginKey('${s.id}')" style="
+        background:linear-gradient(135deg,${s.color},${s.color}bb);
+        border:0;color:#fff;border-radius:10px;padding:9px 14px;font-size:13px;font-weight:900;cursor:pointer;white-space:nowrap;flex-shrink:0
+      ">+ Add</button>
+    </div>
+
+    <div style="display:flex;gap:8px;margin-top:10px">
+      <a href="${s.getUrl}" target="_blank" style="
+        flex:1;text-align:center;background:#fbbf2415;border:1px solid #fbbf2444;
+        color:#fbbf24;border-radius:10px;padding:8px;font-size:11px;font-weight:800;
+        text-decoration:none;display:block
+      ">🔑 Get Free Key</a>
+      ${s.exhaustedCount > 0 ? `<button onclick="resetPluginKeys('${s.id}')" style="background:#7c3aed22;border:1px solid #7c3aed44;color:#a78bfa;border-radius:10px;padding:8px 12px;font-size:11px;font-weight:800;cursor:pointer">🔄 Reset Exhausted</button>` : ''}
+    </div>
+
+    <div style="margin-top:10px;padding:10px;background:#020617;border-radius:10px;border:1px solid #ffffff08">
+      <div style="font-size:10px;color:#475569;line-height:1.6">${s.howTo}</div>
+    </div>
+  `;
+
+  return card;
+}
+
+function buildKeyList(s) {
+  if (!s.keys.length) return '';
+  const rows = s.keys.map(k => `
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:6px 0;border-bottom:1px solid #ffffff08">
+      <div style="display:flex;align-items:center;gap:8px">
+        <span style="font-size:14px">${k.exhausted ? '🔴' : '🟢'}</span>
+        <div>
+          <div style="font-size:12px;font-weight:700;color:${k.exhausted ? '#f87171' : '#f1f5f9'}">${k.label}</div>
+          <div style="font-size:10px;color:#475569">${k.uses||0} uses${k.exhausted ? ' · rate limited' : ''}</div>
+        </div>
+      </div>
+      <button onclick="removePluginKey('${s.id}','${k.key.replace(/'/g,"\\'")}',this)" style="background:#ef444422;border:0;color:#f87171;border-radius:8px;padding:4px 10px;font-size:11px;cursor:pointer">✕</button>
+    </div>
+  `).join('');
+  return `<div style="margin-bottom:12px;padding:4px 0">${rows}</div>`;
+}
+
+function addPluginKey(providerId) {
+  const input = document.getElementById('plugin_input_' + providerId);
+  if (!input) return;
+  const key = input.value.trim();
+  if (!key) { toast('⚠ Paste a key first!'); return; }
+  const result = KeyManager.addKey(providerId, key);
+  if (result.ok) {
+    input.value = '';
+    toast('✅ Key added! Auto-rotation active.', 3000);
+    renderPluginPanel();
+    // Inject into AI chain
+    injectKeyProviders();
+  } else {
+    toast('⚠ ' + result.error);
+  }
+}
+
+function removePluginKey(providerId, key, btn) {
+  KeyManager.removeKey(providerId, key);
+  toast('🗑 Key removed');
+  renderPluginPanel();
+  injectKeyProviders();
+}
+
+function resetPluginKeys(providerId) {
+  KeyManager.resetExhausted(providerId);
+  toast('🔄 Keys reset — will retry on next episode');
+  renderPluginPanel();
+}
+
+function saveAccountId(providerId, value) {
+  KeyManager.setAccountId(providerId, value);
+}
+
+function exportPluginKeys() {
+  const data = KeyManager.exportKeys();
+  const blob = new Blob([data], {type:'application/json'});
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href = url; a.download = 'ai-anime-studio-keys.json'; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+  toast('📤 Keys exported!');
+}
+
+function importPluginKeys() {
+  const input = document.createElement('input');
+  input.type = 'file'; input.accept = '.json';
+  input.onchange = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const text = await file.text();
+    const ok = KeyManager.importKeys(text);
+    if (ok) { toast('📥 Keys imported!', 3000); renderPluginPanel(); injectKeyProviders(); }
+    else toast('⚠ Invalid backup file');
+  };
+  input.click();
+}
+
+// Inject key providers into the StudioAI chain so they're tried before free ones
+function injectKeyProviders() {
+  if (!window.StudioAI || !window.KeyManager) return;
+  try {
+    // Get a fetchFn wrapper that StudioAI uses internally
+    const fetchFn = (url, opts, timeout) => {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), timeout || 40000);
+      return fetch(url, { ...opts, signal: ctrl.signal }).finally(() => clearTimeout(t));
+    };
+    const keyTextProviders = KeyManager.getActiveTextProviders(fetchFn);
+    if (keyTextProviders.length > 0 && StudioAI.injectProviders) {
+      StudioAI.injectProviders(keyTextProviders);
+    }
+  } catch(e) { console.warn('[KeyPlugin]', e); }
+}
+
+// Auto-inject on load (in case user already has keys from previous session)
+window.addEventListener('load', () => {
+  setTimeout(injectKeyProviders, 2000);
+});
 
 // ── TOAST ─────────────────────────────────────────────────────────────────
 function toast(msg, ms) {

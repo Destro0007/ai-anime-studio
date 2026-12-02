@@ -78,8 +78,8 @@ jobs:
                   applicationId "com.destro0007.aianime"
                   minSdk 21
                   targetSdk 34
-                  versionCode 592
-                  versionName "5.92"
+                  versionCode 593
+                  versionName "5.93"
               }
               buildTypes { debug { } }
               compileOptions {
@@ -218,7 +218,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: AI-Anime-Studio-V5.92
+          name: AI-Anime-Studio-V5.93
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30

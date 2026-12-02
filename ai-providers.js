@@ -1,4 +1,4 @@
-/* AI Anime Studio V5.92 — 100% Free AI Provider Chain
+/* AI Anime Studio V5.93 — 100% Free AI Provider Chain
    ZERO KEY NEEDED for full functionality.
    Every feature works out of the box — no signup, no login, no credit card.
 
@@ -535,6 +535,27 @@ const StudioAI = {
   // Pollinations TTS URL helper (for per-character voices)
   getTTSUrl,
   TTS_VOICES,
+
+  // ── KEY PLUGIN: inject extra providers at runtime (called by key-manager UI)
+  // Key providers are prepended so they run BEFORE free ones when a key is set.
+  injectProviders(providerList) {
+    if (!Array.isArray(providerList) || providerList.length === 0) return;
+    // Remove any previously injected key providers (avoid duplicates on re-inject)
+    const keyNames = new Set(providerList.map(p => p.name));
+    const baseProviders = TEXT_PROVIDERS.filter(p => !p._injectedKey);
+    // Prepend new key providers
+    providerList.forEach(p => { p._injectedKey = true; });
+    TEXT_PROVIDERS.length = 0;
+    providerList.forEach(p => TEXT_PROVIDERS.push(p));
+    baseProviders.forEach(p => TEXT_PROVIDERS.push(p));
+  },
+
+  // Remove all injected key providers (called when keys are cleared)
+  clearInjectedProviders() {
+    const baseProviders = TEXT_PROVIDERS.filter(p => !p._injectedKey);
+    TEXT_PROVIDERS.length = 0;
+    baseProviders.forEach(p => TEXT_PROVIDERS.push(p));
+  },
 
   // Returns list of which providers are available (for settings UI)
   providerStatus() {
