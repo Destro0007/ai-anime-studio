@@ -308,10 +308,49 @@ jobs:
             sleep 15
           done
 
-      - name: Upload APK
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: AI-Anime-Studio-V5.95
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 90
+
+      - name: Rename APK for release
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk AI-Anime-Studio-V5.95.apk
+
+      - name: Delete old release if exists
+        run: gh release delete v5.95 --yes 2>/dev/null || true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Create GitHub Release with direct APK download
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v5.95
+          name: "AI Anime Studio V5.95 — New Page UI"
+          body: |
+            ## 🎌 AI Anime Studio V5.95
+
+            ### What's new
+            - **Brand new page-based UI** — splash → login → setup → generate → result
+            - **Google sign-in** via Chrome (like ChatGPT / Gmail)
+            - **3-step setup wizard** — show name, genre, characters, episode idea
+            - **Live generation screen** — progress bar, stage icons, log feed
+            - **Episode viewer** — scene tabs, dialogue, cliffhanger
+            - **Studio home** — series banner, episode history
+            - **AI Plugin sheet** — manage keys + OAuth in one place
+
+            ### Install
+            1. Download `AI-Anime-Studio-V5.95.apk` below
+            2. Open it on your Android phone
+            3. Allow "Install from unknown sources" if asked
+            4. Done!
+
+            ### Free — no API key needed
+            Works out of the box with 6 built-in free AI providers.
+          files: AI-Anime-Studio-V5.95.apk
+          draft: false
+          prerelease: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
