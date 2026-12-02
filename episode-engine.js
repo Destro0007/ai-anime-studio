@@ -218,12 +218,119 @@ Write exactly 3 scenes. Keep each dialogue exchange to 2-3 lines max. Be dramati
     cb.onLog('🎉 Episode ready!');
     cb.onProgress(100);
 
-    cb.onDone({
+    const result = {
       ...episodeData,
       episodeNumber: savedEpNum,
       seriesTitle:   title,
       charImages,
+    };
+
+    cb.onDone(result);
+
+    // ── STEP 9: Background pre-training (silent, while user reads) ────────
+    // Runs AFTER onDone so the user sees results immediately.
+    // Fills vault with remaining character angles, next-episode locations,
+    // and any characters not yet fully sheeted — zero user wait.
+    EpisodeEngine._backgroundTrain(result, options, AI).catch(() => {});
+  },
+
+  // ── BACKGROUND TRAINER ────────────────────────────────────────────────────
+  // Called silently after every episode. Fills gaps in the vault:
+  //   • Remaining angle/expression sprites for each character
+  //   • Common locations likely needed in future episodes
+  //   • Series bible locations extracted from story
+  // Uses requestIdleCallback so it only runs when the device is idle.
+  async _backgroundTrain(episodeResult, options, AI) {
+    const vault = window.AssetVault;
+    const CS    = window.CharacterSheet;
+    if (!vault || !CS) return;
+
+    const sleep = ms => new Promise(r => setTimeout(r, ms));
+    const idle  = () => new Promise(r => {
+      if (typeof requestIdleCallback !== 'undefined') {
+        requestIdleCallback(r, { timeout: 5000 });
+      } else {
+        setTimeout(r, 500);
+      }
     });
+
+    console.log('[BG-Train] Starting background vault fill...');
+
+    // 1. Complete character sheets for all characters in the series
+    const allChars = (() => {
+      try {
+        const mem = window.SeriesMemory?.getSeries?.();
+        const fromMem = mem?.characters ? Object.values(mem.characters).map(c => ({ name: c.name, desc: c.description || '' })) : [];
+        const fromOpt = (options?.characters || []).map(c =>
+          typeof c === 'string' ? { name: c.split(',')[0].trim(), desc: c.split(',').slice(1).join(',').trim() } : { name: c.name || '', desc: c.description || '' }
+        );
+        // Merge, dedupe by name
+        const map = {};
+        [...fromMem, ...fromOpt].forEach(c => { if (c.name) map[c.name] = c; });
+        return Object.values(map);
+      } catch { return []; }
+    })();
+
+    for (const char of allChars) {
+      await idle();
+      try {
+        const cached = await vault.getCharacter(char.name);
+        const spriteCount = cached?.sprites ? Object.keys(cached.sprites).length : 0;
+        if (spriteCount >= 11) {
+          console.log(`[BG-Train] ${char.name} already complete (${spriteCount} sprites)`);
+          continue;
+        }
+        console.log(`[BG-Train] Filling character sheet: ${char.name} (has ${spriteCount}/11)`);
+        await CS.generate(char.name, char.desc, msg => console.log('[BG-Train]', msg));
+        await sleep(1000); // be gentle to Pollinations
+      } catch(e) {
+        console.log('[BG-Train] char skip:', e.message);
+      }
+    }
+
+    // 2. Pre-generate backgrounds for locations mentioned in the story
+    //    (scenes not yet visited — fuzzy match against vault)
+    const predictedLocations = (() => {
+      try {
+        // Extract unique settings from current episode + common anime locations
+        const fromScenes = (episodeResult.scenes || []).map(s => s.setting).filter(Boolean);
+        const fromBible  = (() => {
+          try {
+            const bible = window.StoryBible?.get?.();
+            return (bible?.locations || []).map(l => l.name || l).filter(Boolean);
+          } catch { return []; }
+        })();
+        return [...new Set([...fromScenes, ...fromBible])];
+      } catch { return []; }
+    })();
+
+    for (const loc of predictedLocations) {
+      await idle();
+      try {
+        const cached = await vault.getBackground(loc);
+        if (cached) { console.log(`[BG-Train] BG already cached: ${loc}`); continue; }
+
+        console.log(`[BG-Train] Pre-generating BG: ${loc}`);
+        const genre = options?.genre || episodeResult.seriesTitle || 'anime';
+        const { url } = await AI.generateImage(
+          `anime scene background, ${loc}, cinematic lighting, ${genre} style, no characters`,
+          () => {}
+        );
+        if (url) {
+          await vault.saveBackground(loc, { dataUrl: url });
+          console.log(`[BG-Train] BG saved: ${loc}`);
+        }
+        await sleep(1500); // pace Pollinations calls
+      } catch(e) {
+        console.log('[BG-Train] BG skip:', e.message);
+      }
+    }
+
+    // 3. Log final vault state
+    try {
+      const stats = await vault.getStats();
+      console.log(`[BG-Train] ✅ Done — vault now: ${stats.characters} chars (${stats.characters * 11} sprites), ${stats.backgrounds} BGs, ~${stats.savedCalls} future calls saved`);
+    } catch {}
   }
 };
 

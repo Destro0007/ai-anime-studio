@@ -33,6 +33,7 @@ html,body{background:#0a0a1a;color:#fff;font-family:system-ui,-apple-system,sans
   animation:logoPulse 3s ease-in-out infinite;
 }
 @keyframes logoPulse{0%,100%{box-shadow:0 4px 20px #7c3aed66}50%{box-shadow:0 4px 32px #06b6d4aa,0 0 0 4px #7c3aed22}}
+@keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
 .logoText{text-align:left}
 .logoTitle{font-size:20px;font-weight:900;background:linear-gradient(90deg,#a78bfa,#06b6d4);-webkit-background-clip:text;-webkit-text-fill-color:transparent;letter-spacing:-.3px}
 .logoSub{font-size:10px;color:#64748b;letter-spacing:.1em;text-transform:uppercase}
@@ -785,9 +786,34 @@ function showResult(ep) {
       <button class="bigBtn bigBtn-green" style="margin-bottom:8px" onclick="shareEp()">📤 Share</button>
       <button class="bigBtn bigBtn-blue" onclick="nextEp()">➕ Next Episode!</button>
     </div>
+    <div id="bgTrainBanner" style="display:none;background:#0f172a;border:1px solid #7c3aed40;border-radius:12px;padding:10px 14px;margin-bottom:12px;font-size:11px;color:#64748b;display:flex;align-items:center;gap:8px">
+      <span style="animation:spin 1.2s linear infinite;display:inline-block">⚙️</span>
+      <span id="bgTrainMsg">Building vault in background...</span>
+    </div>
     <div style="font-size:14px;font-weight:900;margin-bottom:10px">🎬 Scenes</div>
     ${scenes}
   `;
+
+  // Show background training banner, update it via console intercept
+  setTimeout(() => {
+    const banner = document.getElementById('bgTrainBanner');
+    const msg    = document.getElementById('bgTrainMsg');
+    if (banner) banner.style.display = 'flex';
+    // Listen for BG-Train logs and update banner
+    const origLog = console.log.bind(console);
+    console.log = function(...args) {
+      origLog(...args);
+      const txt = args.join(' ');
+      if (txt.includes('[BG-Train]') && msg) {
+        const clean = txt.replace('[BG-Train]','').trim();
+        msg.textContent = clean;
+        if (txt.includes('✅ Done')) {
+          setTimeout(() => { if (banner) banner.style.display = 'none'; }, 3000);
+          console.log = origLog; // restore
+        }
+      }
+    };
+  }, 500);
 
   setTimeout(() => document.getElementById('step3').scrollIntoView({behavior:'smooth', block:'start'}), 100);
 }
