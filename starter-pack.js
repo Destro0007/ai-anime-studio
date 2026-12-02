@@ -68,21 +68,54 @@ const EXPRESSIONS = [
 
 function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 
-async function fetchImageAsDataUrl(prompt) {
-  const full = `90s anime art style, cel shading, vibrant colors, no text, no watermark, ${prompt}`;
-  const enc  = encodeURIComponent(full);
-  const seed = Math.floor(Math.random() * 999999);
-  const url  = `https://image.pollinations.ai/prompt/${enc}?width=512&height=512&seed=${seed}&nologo=true`;
+// Pollinations endpoint variants — try each on failure
+const POLL_MODELS = ['flux', 'turbo', 'flux-realism'];
 
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const blob = await res.blob();
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
-    reader.onerror = reject;
-    reader.readAsDataURL(blob);
-  });
+async function fetchImageAsDataUrl(prompt, attempt) {
+  const model = POLL_MODELS[(attempt || 0) % POLL_MODELS.length];
+  const full  = `90s anime art style, cel shading, vibrant colors, no text, no watermark, ${prompt}`;
+  const enc   = encodeURIComponent(full);
+  const seed  = Math.floor(Math.random() * 999999);
+  const url   = `https://image.pollinations.ai/prompt/${enc}?width=512&height=512&seed=${seed}&nologo=true&model=${model}`;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 45000); // 45s timeout
+
+  try {
+    const res = await fetch(url, { signal: controller.signal });
+    clearTimeout(timer);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const blob = await res.blob();
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = reject;
+      reader.readAsDataURL(blob);
+    });
+  } catch(e) {
+    clearTimeout(timer);
+    throw e;
+  }
+}
+
+// Fetch with auto-retry: 3 attempts, increasing delays, rotating models
+async function fetchWithRetry(prompt, maxTries) {
+  maxTries = maxTries || 3;
+  let lastErr;
+  for (let i = 0; i < maxTries; i++) {
+    if (i > 0) {
+      const delay = 2000 + i * 1500; // 3.5s, 5s between retries
+      await sleep(delay);
+    }
+    try {
+      return await fetchImageAsDataUrl(prompt, i);
+    } catch(e) {
+      lastErr = e;
+      // 402 = rate limit — wait longer before retry
+      if (e.message.includes('402')) await sleep(3000);
+    }
+  }
+  throw lastErr;
 }
 
 const StarterPack = {
@@ -145,25 +178,25 @@ const StarterPack = {
           for (const ang of ANGLES) {
             if (sprites[ang.id]) { done++; continue; }
             try {
-              sprites[ang.id] = await fetchImageAsDataUrl(`${char.desc}, ${ang.prompt}`);
+              sprites[ang.id] = await fetchWithRetry(`${char.desc}, ${ang.prompt}`);
               tick(`✅ ${char.name} ${ang.id}`);
             } catch(e) {
               log(`⚠ skip ${char.name} ${ang.id}: ${e.message}`);
               done++;
             }
-            await sleep(600);
+            await sleep(1200);
           }
 
           for (const exp of EXPRESSIONS) {
             if (sprites[exp.id]) { done++; continue; }
             try {
-              sprites[exp.id] = await fetchImageAsDataUrl(`${char.desc}, ${exp.prompt}`);
+              sprites[exp.id] = await fetchWithRetry(`${char.desc}, ${exp.prompt}`);
               tick(`✅ ${char.name} ${exp.id}`);
             } catch(e) {
               log(`⚠ skip ${char.name} ${exp.id}: ${e.message}`);
               done++;
             }
-            await sleep(600);
+            await sleep(1200);
           }
 
           await vault.saveCharacter(char.name, { name: char.name, desc: char.desc, sprites });
@@ -181,7 +214,7 @@ const StarterPack = {
           }
           try {
             log(`🌄 BG: ${loc.slice(0,50)}...`);
-            const dataUrl = await fetchImageAsDataUrl(
+            const dataUrl = await fetchWithRetry(
               `anime background scene, ${loc}, ${series.genre} style, cinematic wide shot, no characters, no text`
             );
             await vault.saveBackground(loc, { dataUrl, location: loc, series: series.id });
@@ -190,7 +223,7 @@ const StarterPack = {
             log(`⚠ BG skip: ${e.message}`);
             done++;
           }
-          await sleep(800);
+          await sleep(1500);
         }
       }
 

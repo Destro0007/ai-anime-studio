@@ -35,25 +35,38 @@ window.CharacterSheet = (() => {
     }
   }
 
-  /* Fetch one image from Pollinations (free, no key) */
-  async function fetchSprite(prompt) {
-    const enc  = encodeURIComponent(prompt);
-    const seed = Math.floor(Math.random() * 999999);
-    const url  = `https://image.pollinations.ai/prompt/${enc}?width=512&height=768&seed=${seed}&nologo=true&model=flux`;
-    try {
-      const r = await fetch(url, { signal: AbortSignal.timeout(60000) });
-      if (!r.ok) throw new Error(`HTTP ${r.status}`);
-      const blob = await r.blob();
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload  = e => resolve(e.target.result); // base64 dataURL
-        reader.onerror = reject;
-        reader.readAsDataURL(blob);
-      });
-    } catch (e) {
-      console.warn(`[CharSheet] sprite fetch failed: ${e.message}`);
-      return null;
+  /* Fetch one image from Pollinations — with retry + model rotation */
+  const MODELS = ['flux', 'turbo', 'flux-realism'];
+  async function fetchSprite(prompt, maxTries) {
+    maxTries = maxTries || 3;
+    for (let attempt = 0; attempt < maxTries; attempt++) {
+      if (attempt > 0) await new Promise(r => setTimeout(r, 2500 + attempt * 1500));
+      const model = MODELS[attempt % MODELS.length];
+      const enc   = encodeURIComponent(prompt);
+      const seed  = Math.floor(Math.random() * 999999);
+      const url   = `https://image.pollinations.ai/prompt/${enc}?width=512&height=768&seed=${seed}&nologo=true&model=${model}`;
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 50000);
+        const r = await fetch(url, { signal: controller.signal });
+        clearTimeout(timer);
+        if (!r.ok) {
+          if (r.status === 402) await new Promise(res => setTimeout(res, 3000)); // rate limit
+          throw new Error(`HTTP ${r.status}`);
+        }
+        const blob = await r.blob();
+        return await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload  = e => resolve(e.target.result);
+          reader.onerror = reject;
+          reader.readAsDataURL(blob);
+        });
+      } catch (e) {
+        console.warn(`[CharSheet] attempt ${attempt+1} failed: ${e.message}`);
+        if (attempt === maxTries - 1) return null; // give up after all retries
+      }
     }
+    return null;
   }
 
   /* Generate full 11-image character sheet, save to vault */
