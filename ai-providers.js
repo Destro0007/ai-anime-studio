@@ -1,474 +1,386 @@
-/* AI Anime Studio V5.37 — Free AI Provider Chain
-   Auto-switches between free tiers: images, voice, script, music
-   Never pays — cycles through providers when quota hits */
+/* AI Anime Studio V5.70 — 100% Free AI Provider Chain
+   ZERO KEY NEEDED for full functionality.
+   Every feature works out of the box — no signup, no login, no credit card.
+
+   Provider priority:
+   TEXT  : Pollinations POST → Pollinations GET → Gemini (if key) → Groq → Mistral
+   IMAGE : Pollinations Image (anime-styled prompts, no key)
+   VOICE : Web Speech API (built into Android)
+   MUSIC : Web Audio API (synthesised in-browser, no server needed)
+*/
 
 (function(root) {
 'use strict';
 
-// ─── CONFIG (user pastes keys once in Settings) ───────────────────────────
+// ─── CONFIG ───────────────────────────────────────────────────────────────────
 const CFG_KEY = 'aias_ai_cfg';
-function getCfg() {
-  try { return JSON.parse(localStorage.getItem(CFG_KEY) || '{}'); } catch { return {}; }
+function getCfg()  { try { return JSON.parse(localStorage.getItem(CFG_KEY)||'{}'); } catch { return {}; } }
+function saveCfg(c){ localStorage.setItem(CFG_KEY, JSON.stringify(c)); }
+
+// ─── HELPERS ──────────────────────────────────────────────────────────────────
+function sleep(ms){ return new Promise(r => setTimeout(r, ms)); }
+
+async function fetchWithTimeout(url, opts, timeoutMs) {
+  const ctrl = new AbortController();
+  const tid  = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const r = await fetch(url, { ...opts, signal: ctrl.signal });
+    return r;
+  } finally { clearTimeout(tid); }
 }
-function saveCfg(c) { localStorage.setItem(CFG_KEY, JSON.stringify(c)); }
 
-// ─── PROVIDER CHAINS ──────────────────────────────────────────────────────
+// Extract clean JSON from AI response (handles markdown fences)
+function extractJSON(raw) {
+  const clean = raw.replace(/```json\s*/gi,'').replace(/```\s*/g,'').trim();
+  const s = clean.indexOf('{'), e = clean.lastIndexOf('}');
+  if (s === -1 || e === -1) throw new Error('No JSON in response');
+  return JSON.parse(clean.slice(s, e+1));
+}
 
-// IMAGE GENERATION — free tier chain
-const IMAGE_PROVIDERS = [
-  {
-    name: 'Pollinations',
-    key: null, // no key needed — unlimited free
-    async generate(prompt) {
-      const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=512&height=512&nologo=true&seed=${Date.now()}`;
-      // Pollinations returns image directly
-      return url; // return URL directly, no fetch needed
-    }
-  },
-  {
-    name: 'Hugging Face SD',
-    key: 'hf_key',
-    async generate(prompt) {
-      const cfg = getCfg();
-      const key = cfg.hf_key;
-      if (!key) throw new Error('no_key');
-      const r = await fetch('https://api-inference.huggingface.co/models/stabilityai/stable-diffusion-2-1', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ inputs: prompt })
-      });
-      if (!r.ok) throw new Error(r.status);
-      const blob = await r.blob();
-      return URL.createObjectURL(blob);
-    }
-  },
-  {
-    name: 'Craiyon (fallback)',
-    key: null,
-    async generate(prompt) {
-      // Craiyon public API
-      const r = await fetch('https://backend.craiyon.com/generate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt, token: null, model: 'art', negative_prompt: '' })
-      });
-      if (!r.ok) throw new Error(r.status);
-      const j = await r.json();
-      const b64 = j.images[0];
-      const blob = await fetch(`data:image/png;base64,${b64}`).then(x => x.blob());
-      return URL.createObjectURL(blob);
-    }
-  }
-];
+// ─── TEXT GENERATION PROVIDERS ────────────────────────────────────────────────
+// Tried in order. Skips any provider that throws 'no_key'.
+// Rate-limit (402/429) triggers a 36-second wait then retry on the same provider.
 
-// TEXT / SCRIPT GENERATION — free tier chain
 const TEXT_PROVIDERS = [
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // 1. POLLINATIONS TEXT (POST) — GPT-4o class, NO KEY, NO LOGIN, FREE
+  //    Rate: 1 req / 30s per IP. We wait and retry automatically.
+  // ══════════════════════════════════════════════════════════════════════════
   {
-    // ✅ NO KEY NEEDED — works for everyone out of the box
-    name: 'Pollinations Text (free, no key)',
+    name: 'Pollinations (POST)',
     key: null,
-    async generate(prompt) {
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 35000);
-      // Pollinations text API — completely free, no auth, no rate limits for reasonable use
-      const r = await fetch('https://text.pollinations.ai/openai', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          model: 'openai',
-          messages: [{ role: 'user', content: prompt }],
-          seed: Date.now() % 99999,
-          private: true
-        }),
-        signal: ctrl.signal
-      });
-      clearTimeout(timer);
-      if (!r.ok) throw new Error('Pollinations ' + r.status);
-      const j = await r.json();
-      const text = j.choices?.[0]?.message?.content;
-      if (!text) throw new Error('Pollinations empty response');
-      return text;
+    async generate(prompt, onProgress) {
+      if (onProgress) onProgress('🌸 Using free AI (Pollinations)...');
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const r = await fetchWithTimeout('https://text.pollinations.ai/openai', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            model: 'openai',
+            messages: [{ role: 'system', content: 'You are an anime story writer. Reply with valid JSON only, no markdown.' },
+                       { role: 'user',   content: prompt }],
+            seed: (Date.now() + attempt * 7) % 99999,
+            private: true,
+            json_mode: true
+          })
+        }, 40000);
+        if (r.status === 402 || r.status === 429) {
+          if (onProgress) onProgress('⏳ AI busy, waiting 36s then retry...');
+          await sleep(36000);
+          continue;
+        }
+        if (!r.ok) throw new Error('Pollinations POST ' + r.status);
+        const j = await r.json();
+        const text = j.choices?.[0]?.message?.content || j.text;
+        if (!text) throw new Error('Pollinations empty');
+        return text;
+      }
+      throw new Error('Pollinations rate limited after retries');
     }
   },
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // 2. POLLINATIONS TEXT (GET) — simpler fallback, same free tier
+  // ══════════════════════════════════════════════════════════════════════════
   {
-    name: 'Gemini Flash (free)',
+    name: 'Pollinations (GET)',
+    key: null,
+    async generate(prompt, onProgress) {
+      if (onProgress) onProgress('🌸 Free AI (backup)...');
+      // Encode prompt for URL — keep under 2000 chars
+      const short = prompt.slice(0, 1800);
+      const url = `https://text.pollinations.ai/${encodeURIComponent(short)}?json=true&seed=${Date.now()%9999}&system=${encodeURIComponent('Reply with valid JSON only, no markdown.')}`;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const r = await fetchWithTimeout(url, {}, 35000);
+        if (r.status === 402 || r.status === 429) { await sleep(36000); continue; }
+        if (!r.ok) throw new Error('Pollinations GET ' + r.status);
+        const text = await r.text();
+        if (!text) throw new Error('Pollinations GET empty');
+        return text;
+      }
+      throw new Error('Pollinations GET rate limited');
+    }
+  },
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // 3. GEMINI 2.0 FLASH — optional upgrade (user pastes key in settings)
+  // ══════════════════════════════════════════════════════════════════════════
+  {
+    name: 'Gemini 2.0 Flash',
     key: 'gemini_key',
-    async generate(prompt) {
-      const cfg = getCfg();
-      const key = cfg.gemini_key;
+    async generate(prompt, onProgress) {
+      const key = getCfg().gemini_key;
       if (!key) throw new Error('no_key');
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 30000);
-      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${key}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }),
-        signal: ctrl.signal
-      });
-      clearTimeout(timer);
+      if (onProgress) onProgress('⚡ Using Gemini AI...');
+      const r = await fetchWithTimeout(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${key}`,
+        { method:'POST', headers:{'Content-Type':'application/json'},
+          body: JSON.stringify({ contents:[{ parts:[{ text: prompt }] }],
+            generationConfig:{ responseMimeType:'application/json' } }) },
+        30000
+      );
       if (!r.ok) {
-        const errText = await Promise.race([
-          r.text().catch(()=>''),
-          new Promise(res => setTimeout(() => res(''), 2000))
-        ]);
-        throw new Error(`Gemini ${r.status}: ${errText.slice(0,120)}`);
+        const e = await Promise.race([r.text().catch(()=>''), sleep(2000).then(()=>'')]);
+        throw new Error(`Gemini ${r.status}: ${String(e).slice(0,100)}`);
       }
       const j = await r.json();
       return j.candidates[0].content.parts[0].text;
     }
   },
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // 4. GROQ — llama3 70B, optional (user key)
+  // ══════════════════════════════════════════════════════════════════════════
   {
-    name: 'OpenAI GPT-4o-mini',
-    key: 'openai_key',
-    async generate(prompt) {
-      const cfg = getCfg();
-      const key = cfg.openai_key;
-      if (!key) throw new Error('no_key');
-      const r = await fetch('https://api.openai.com/v1/chat/completions', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model: 'gpt-4o-mini', messages: [{ role: 'user', content: prompt }], max_tokens: 1000 })
-      });
-      if (!r.ok) throw new Error(r.status);
-      const j = await r.json();
-      return j.choices[0].message.content;
-    }
-  },
-  {
-    name: 'Mistral (free)',
-    key: 'mistral_key',
-    async generate(prompt) {
-      const cfg = getCfg();
-      const key = cfg.mistral_key;
-      if (!key) throw new Error('no_key');
-      const r = await fetch('https://api.mistral.ai/v1/chat/completions', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model: 'mistral-small-latest', messages: [{ role: 'user', content: prompt }] })
-      });
-      if (!r.ok) throw new Error(r.status);
-      const j = await r.json();
-      return j.choices[0].message.content;
-    }
-  },
-  {
-    name: 'Groq (free)',
+    name: 'Groq Llama3',
     key: 'groq_key',
-    async generate(prompt) {
-      const cfg = getCfg();
-      const key = cfg.groq_key;
+    async generate(prompt, onProgress) {
+      const key = getCfg().groq_key;
       if (!key) throw new Error('no_key');
-      const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model: 'llama3-8b-8192', messages: [{ role: 'user', content: prompt }] })
-      });
-      if (!r.ok) throw new Error(r.status);
+      if (onProgress) onProgress('🦙 Using Groq AI...');
+      const r = await fetchWithTimeout('https://api.groq.com/openai/v1/chat/completions', {
+        method:'POST',
+        headers:{ Authorization:`Bearer ${key}`, 'Content-Type':'application/json' },
+        body: JSON.stringify({ model:'llama3-70b-8192', messages:[{role:'user',content:prompt}], response_format:{type:'json_object'} })
+      }, 25000);
+      if (!r.ok) throw new Error('Groq ' + r.status);
       const j = await r.json();
       return j.choices[0].message.content;
     }
   },
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // 5. MISTRAL — optional (user key)
+  // ══════════════════════════════════════════════════════════════════════════
   {
-    name: 'Cohere (free)',
-    key: 'cohere_key',
-    async generate(prompt) {
-      const cfg = getCfg();
-      const key = cfg.cohere_key;
+    name: 'Mistral',
+    key: 'mistral_key',
+    async generate(prompt, onProgress) {
+      const key = getCfg().mistral_key;
       if (!key) throw new Error('no_key');
-      const r = await fetch('https://api.cohere.ai/v1/generate', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model: 'command', prompt, max_tokens: 800 })
-      });
-      if (!r.ok) throw new Error(r.status);
+      if (onProgress) onProgress('🌊 Using Mistral AI...');
+      const r = await fetchWithTimeout('https://api.mistral.ai/v1/chat/completions', {
+        method:'POST',
+        headers:{ Authorization:`Bearer ${key}`, 'Content-Type':'application/json' },
+        body: JSON.stringify({ model:'mistral-small-latest', messages:[{role:'user',content:prompt}] })
+      }, 25000);
+      if (!r.ok) throw new Error('Mistral ' + r.status);
       const j = await r.json();
-      return j.generations[0].text;
+      return j.choices[0].message.content;
     }
   }
 ];
 
-// VOICE / TTS — free tier chain
+// ─── IMAGE GENERATION PROVIDERS ───────────────────────────────────────────────
+const IMAGE_PROVIDERS = [
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // 1. POLLINATIONS IMAGE — Stable Diffusion XL, NO KEY, free
+  //    Returns a URL directly — no fetch, no CORS issues
+  // ══════════════════════════════════════════════════════════════════════════
+  {
+    name: 'Pollinations Image',
+    key: null,
+    async generate(prompt) {
+      // Anime-style prefix makes output look great
+      const animePrompt = `anime style, cel shading, vibrant colors, ${prompt}, high quality illustration`;
+      const seed = Math.floor(Math.random() * 99999);
+      return `https://image.pollinations.ai/prompt/${encodeURIComponent(animePrompt)}?width=512&height=512&nologo=true&seed=${seed}&model=flux`;
+    }
+  },
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // 2. Hugging Face — optional (user key)
+  // ══════════════════════════════════════════════════════════════════════════
+  {
+    name: 'HuggingFace SD',
+    key: 'hf_key',
+    async generate(prompt) {
+      const key = getCfg().hf_key;
+      if (!key) throw new Error('no_key');
+      const r = await fetchWithTimeout(
+        'https://api-inference.huggingface.co/models/stabilityai/stable-diffusion-xl-base-1.0',
+        { method:'POST', headers:{ Authorization:`Bearer ${key}`, 'Content-Type':'application/json' },
+          body: JSON.stringify({ inputs: prompt }) },
+        45000
+      );
+      if (!r.ok) throw new Error('HF ' + r.status);
+      const blob = await r.blob();
+      return URL.createObjectURL(blob);
+    }
+  }
+];
+
+// ─── VOICE / TTS ──────────────────────────────────────────────────────────────
+// Web Speech API — built into every Android WebView, completely free
 const VOICE_PROVIDERS = [
   {
-    name: 'Web Speech API (always free)',
+    name: 'Web Speech (built-in)',
     key: null,
     async speak(text, options = {}) {
-      return new Promise((resolve, reject) => {
-        if (!window.speechSynthesis) return reject(new Error('unsupported'));
-        const utt = new SpeechSynthesisUtterance(text);
-        utt.rate = options.rate || 0.9;
-        utt.pitch = options.pitch || 1.0;
-        utt.volume = options.volume || 1.0;
+      if (!window.speechSynthesis) throw new Error('unsupported');
+      return new Promise((resolve) => {
+        speechSynthesis.cancel();
+        const utt    = new SpeechSynthesisUtterance(text);
+        utt.rate     = options.rate  || 0.88;
+        utt.pitch    = options.pitch || 1.05;
+        utt.volume   = options.volume|| 1.0;
         const voices = speechSynthesis.getVoices();
-        if (voices.length) utt.voice = voices.find(v => v.lang.startsWith('en')) || voices[0];
-        utt.onend = resolve;
-        utt.onerror = reject;
+        if (voices.length) {
+          utt.voice = voices.find(v => v.lang.startsWith('en-') && v.name.includes('Female'))
+                   || voices.find(v => v.lang.startsWith('en'))
+                   || voices[0];
+        }
+        utt.onend   = resolve;
+        utt.onerror = resolve; // don't block on speech error
         speechSynthesis.speak(utt);
-        resolve({ type: 'speech_synthesis', utterance: utt });
       });
-    },
-    async toBlob(text, options = {}) {
-      // Web Speech can't export to blob — returns null, caller falls back to next
-      throw new Error('no_blob');
-    }
-  },
-  {
-    name: 'ElevenLabs (free tier)',
-    key: 'elevenlabs_key',
-    async toBlob(text, options = {}) {
-      const cfg = getCfg();
-      const key = cfg.elevenlabs_key;
-      if (!key) throw new Error('no_key');
-      const voiceId = options.voiceId || '21m00Tcm4TlvDq8ikWAM'; // Rachel (free)
-      const r = await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${voiceId}`, {
-        method: 'POST',
-        headers: { 'xi-api-key': key, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text, model_id: 'eleven_monolingual_v1', voice_settings: { stability: 0.5, similarity_boost: 0.75 } })
-      });
-      if (!r.ok) throw new Error(r.status);
-      return await r.blob();
-    }
-  },
-  {
-    name: 'OpenAI TTS (free credits)',
-    key: 'openai_key',
-    async toBlob(text, options = {}) {
-      const cfg = getCfg();
-      const key = cfg.openai_key;
-      if (!key) throw new Error('no_key');
-      const r = await fetch('https://api.openai.com/v1/audio/speech', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model: 'tts-1', input: text, voice: options.voice || 'nova' })
-      });
-      if (!r.ok) throw new Error(r.status);
-      return await r.blob();
     }
   }
 ];
 
-// MUSIC GENERATION — free tier chain
-const MUSIC_PROVIDERS = [
-  {
-    name: 'Mubert (free)',
-    key: 'mubert_key',
-    async generate(mood, duration = 30) {
-      const cfg = getCfg();
-      const key = cfg.mubert_key;
-      if (!key) throw new Error('no_key');
-      const r = await fetch('https://api-b2b.mubert.com/v2/RecordTrackTTM', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ method: 'RecordTrackTTM', params: { pat: key, text: mood, mode: 'track', duration, format: 'mp3' } })
-      });
-      if (!r.ok) throw new Error(r.status);
-      const j = await r.json();
-      return j.data?.tasks?.[0]?.download_link || null;
-    }
-  },
-  {
-    name: 'Beatoven (free tier)',
-    key: 'beatoven_key',
-    async generate(mood) {
-      const cfg = getCfg();
-      const key = cfg.beatoven_key;
-      if (!key) throw new Error('no_key');
-      const r = await fetch('https://public-api.beatoven.ai/api/v1/tracks', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt: { text: mood }, format: 'mp3', duration: 30000 })
-      });
-      if (!r.ok) throw new Error(r.status);
-      const j = await r.json();
-      return j.download_url || null;
-    }
-  }
-];
+// ─── MUSIC — Web Audio API (100% offline, no server) ─────────────────────────
+// Generates looping background music using oscillators.
+// Mood → scale + BPM mapping for anime feel.
+const MUSIC_MOODS = {
+  tense:     { scale:[0,2,3,5,7,8,10], bpm:140, wave:'sawtooth', base:220 },
+  sad:       { scale:[0,2,3,5,7,8,10], bpm:72,  wave:'sine',     base:196 },
+  happy:     { scale:[0,2,4,5,7,9,11], bpm:128, wave:'triangle', base:261 },
+  epic:      { scale:[0,2,4,7,9],      bpm:160, wave:'square',   base:174 },
+  peaceful:  { scale:[0,2,4,5,7,9,11], bpm:80,  wave:'sine',     base:261 },
+  mysterious:{ scale:[0,1,4,5,7,8,11], bpm:90,  wave:'triangle', base:220 },
+  default:   { scale:[0,2,4,5,7,9,11], bpm:110, wave:'sine',     base:220 }
+};
 
-// ─── AUTO-FALLBACK ENGINE ─────────────────────────────────────────────────
+let _audioCtx = null;
+let _musicNodes = [];
 
+function stopMusic() {
+  _musicNodes.forEach(n => { try { n.stop(); } catch {} });
+  _musicNodes = [];
+}
+
+function playMusic(mood) {
+  stopMusic();
+  try {
+    if (!_audioCtx) _audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const ctx = _audioCtx;
+    const cfg = MUSIC_MOODS[mood] || MUSIC_MOODS.default;
+    const { scale, bpm, wave, base } = cfg;
+    const beatLen = 60 / bpm;
+    const gain = ctx.createGain();
+    gain.gain.value = 0.08; // gentle background volume
+    gain.connect(ctx.destination);
+
+    // Generate a simple repeating melody
+    const melody = [0,2,4,2,0,4,2,0,4,0,2,4].map(i => scale[i % scale.length]);
+    let time = ctx.currentTime + 0.1;
+
+    function scheduleMeasure() {
+      melody.forEach((semitone, i) => {
+        const freq = base * Math.pow(2, semitone / 12);
+        const osc  = ctx.createOscillator();
+        const env  = ctx.createGain();
+        osc.type = wave;
+        osc.frequency.value = freq;
+        osc.connect(env);
+        env.connect(gain);
+        env.gain.setValueAtTime(0, time + i * beatLen);
+        env.gain.linearRampToValueAtTime(1, time + i * beatLen + 0.02);
+        env.gain.linearRampToValueAtTime(0, time + i * beatLen + beatLen * 0.8);
+        osc.start(time + i * beatLen);
+        osc.stop(time + i * beatLen + beatLen);
+        _musicNodes.push(osc);
+      });
+      time += melody.length * beatLen;
+      // Keep looping as long as audio context is running
+      if (ctx.state === 'running') {
+        setTimeout(scheduleMeasure, (melody.length * beatLen - 0.5) * 1000);
+      }
+    }
+    scheduleMeasure();
+  } catch(e) { console.warn('Music:', e.message); }
+}
+
+// ─── PROVIDER RUNNER ──────────────────────────────────────────────────────────
 async function tryChain(providers, method, args, onProgress) {
   const errors = [];
-  for (let i = 0; i < providers.length; i++) {
-    const p = providers[i];
+  for (const p of providers) {
     try {
-      onProgress && onProgress(`Trying ${p.name}...`);
-      const result = await p[method](...args);
-      if (result) {
-        onProgress && onProgress(`✓ ${p.name}`);
-        return { result, provider: p.name };
-      }
-    } catch (e) {
-      const code = String(e.message || e);
-      errors.push(`${p.name}: ${code}`);
-      if (code === 'no_key') continue; // skip — no key configured
-      if (code === '429' || code === '503') continue; // quota hit — try next
-      if (code === '401' || code === '403') continue; // auth failed — try next
-      // For unknown errors, still try next
-      continue;
+      const result = await p[method](...args, onProgress);
+      if (onProgress) onProgress(`✅ ${p.name} responded`);
+      return { result, provider: p.name };
+    } catch(e) {
+      if (e.message === 'no_key') continue; // skip silently
+      errors.push(`${p.name}: ${e.message}`);
+      if (onProgress) onProgress(`⚠ ${p.name} failed, trying next...`);
     }
   }
   throw new Error('All providers failed: ' + errors.join(' | '));
 }
 
-// ─── PUBLIC API ───────────────────────────────────────────────────────────
+// ─── PUBLIC API ───────────────────────────────────────────────────────────────
+const StudioAI = {
 
-const AI = {
-
-  // Raw text generation — calls provider directly with your prompt (no wrapping)
+  // Generate anime episode script — returns { text, provider }
   async generateText(prompt, onProgress) {
     const { result, provider } = await tryChain(TEXT_PROVIDERS, 'generate', [prompt], onProgress);
     return { text: result, provider };
   },
 
-  // Generate image for a scene/character description
+  // Alias for compatibility
+  async generateScript(prompt, onProgress) {
+    const { text, provider } = await StudioAI.generateText(prompt, onProgress);
+    try { return { data: extractJSON(text), provider }; }
+    catch { return { data: text, provider }; }
+  },
+
+  // Generate character / scene image — returns URL string
   async generateImage(prompt, onProgress) {
-    return tryChain(IMAGE_PROVIDERS, 'generate', [prompt], onProgress);
+    if (onProgress) onProgress('🎨 Drawing image...');
+    const { result, provider } = await tryChain(IMAGE_PROVIDERS, 'generate', [prompt]);
+    return { url: result, provider };
   },
 
-  // Generate script/story breakdown from a prompt
-  async generateScript(storyPrompt, onProgress) {
-    const sysPrompt = `You are an anime film director. Break this story into scenes for an animation studio.
-Return JSON only, no markdown, in this format:
-{
-  "title": "Film Title",
-  "scenes": [
-    {
-      "id": "scene_1",
-      "setting": "location description",
-      "background": "day-meadow OR night-city OR indoor-room",
-      "characters": [{"name":"CharName","role":"hero/villain/side"}],
-      "dialogue": [{"character":"Name","line":"What they say"}],
-      "action": "Brief action description",
-      "mood": "happy/tense/sad/exciting/peaceful"
-    }
-  ],
-  "characters": [{"name":"Name","description":"appearance","color":"#hex"}]
-}
-Story: ${storyPrompt}`;
-    const { result, provider } = await tryChain(TEXT_PROVIDERS, 'generate', [sysPrompt], onProgress);
-    try {
-      const clean = result.replace(/```json\n?/g,'').replace(/```\n?/g,'').trim();
-      return { data: JSON.parse(clean), provider };
-    } catch {
-      return { data: { title: 'Generated Film', raw: result }, provider };
-    }
-  },
-
-  // Generate voice audio for dialogue
-  async generateVoice(text, options, onProgress) {
-    // Try blob-capable providers first
-    const blobProviders = VOICE_PROVIDERS.filter(p => p.toBlob);
-    try {
-      const { result, provider } = await tryChain(blobProviders, 'toBlob', [text, options || {}], onProgress);
-      return { url: URL.createObjectURL(result), provider };
-    } catch {
-      // Fall back to Web Speech (no blob, but plays live)
-      onProgress && onProgress('Using device voice synthesis...');
-      await VOICE_PROVIDERS[0].speak(text, options || {});
-      return { url: null, provider: 'Web Speech API' };
-    }
-  },
-
-  // Generate background music
-  async generateMusic(mood, onProgress) {
-    try {
-      const { result, provider } = await tryChain(MUSIC_PROVIDERS, 'generate', [mood, 30], onProgress);
-      return { url: result, provider };
-    } catch {
-      return { url: null, provider: null, error: 'No music provider configured' };
-    }
-  },
-
-  // ── GENERATE EVERYTHING from one story prompt ──────────────────────────
-  async generateAll(storyPrompt, onProgress, onSceneReady) {
-    const log = msg => { onProgress && onProgress(msg); console.log('[AI]', msg); };
-
-    log('📖 Generating script...');
-    const { data: script, provider: sp } = await AI.generateScript(storyPrompt, log);
-    log(`✓ Script from ${sp}: "${script.title}" — ${(script.scenes||[]).length} scenes`);
-
-    const output = { title: script.title, characters: {}, scenes: [], voices: {} };
-
-    // Generate character images
-    if (script.characters) {
-      for (const ch of script.characters) {
-        log(`🎨 Generating character: ${ch.name}...`);
-        try {
-          const imgPrompt = `anime character portrait, ${ch.description || ch.name}, ${ch.name}, clean white background, studio lighting`;
-          const { result: imgUrl, provider: ip } = await AI.generateImage(imgPrompt, log);
-          output.characters[ch.name] = { ...ch, imageUrl: imgUrl, imageProvider: ip };
-          log(`✓ ${ch.name} image from ${ip}`);
-        } catch (e) {
-          log(`⚠ ${ch.name} image skipped: ${e.message}`);
-          output.characters[ch.name] = ch;
-        }
-      }
-    }
-
-    // Generate scenes
-    for (const sc of (script.scenes || [])) {
-      log(`🎬 Scene: ${sc.id}...`);
-      const sceneOut = { ...sc, backgroundUrl: null, voices: [] };
-
-      // Background image
-      try {
-        const bgPrompt = `anime background, ${sc.setting}, ${sc.mood || ''} mood, no characters, cinematic`;
-        const { result: bgUrl } = await AI.generateImage(bgPrompt, log);
-        sceneOut.backgroundUrl = bgUrl;
-      } catch (e) { log(`⚠ Background skipped: ${e.message}`); }
-
-      // Voice lines
-      for (const dl of (sc.dialogue || [])) {
-        try {
-          log(`🎤 Voicing: "${dl.line.slice(0,30)}..."`);
-          const { url, provider: vp } = await AI.generateVoice(dl.line, {}, log);
-          sceneOut.voices.push({ ...dl, audioUrl: url, provider: vp });
-        } catch (e) { sceneOut.voices.push({ ...dl, audioUrl: null }); }
-      }
-
-      output.scenes.push(sceneOut);
-      onSceneReady && onSceneReady(sceneOut);
-    }
-
-    // Background music for first scene mood
-    const firstMood = (script.scenes||[{}])[0]?.mood || 'cinematic anime';
-    log(`🎵 Generating music: ${firstMood}...`);
-    try {
-      const { url: musicUrl, provider: mp } = await AI.generateMusic(firstMood, log);
-      output.musicUrl = musicUrl;
-      output.musicProvider = mp;
-    } catch (e) { log(`⚠ Music skipped: ${e.message}`); }
-
-    log('✅ Generation complete!');
-    return output;
-  },
-
-  // ── PLAIN TEXT GENERATION (for Story Bible, Continuity Guard etc.) ───────
-  // Returns a plain string, not structured JSON
-  async _textGenerate(prompt) {
-    const { result } = await tryChain(TEXT_PROVIDERS, 'generate', [prompt], null);
+  // Text-to-speech
+  async speak(text, options) {
+    const { result } = await tryChain(VOICE_PROVIDERS, 'speak', [text, options || {}]);
     return result;
   },
 
-  // ── SETTINGS ─────────────────────────────────────────────────────────────
-  getKeys() { return getCfg(); },
-  saveKeys(keys) { saveCfg({ ...getCfg(), ...keys }); },
+  // Background music
+  playMusic,
+  stopMusic,
 
-  // Which providers are available (key set or keyless)
-  status() {
+  // Extract JSON helper (exposed for modules that need it)
+  extractJSON,
+
+  // Key management
+  saveKeys(keys) {
     const cfg = getCfg();
-    return {
-      image: IMAGE_PROVIDERS.map(p => ({ name: p.name, ready: !p.key || !!cfg[p.key] })),
-      text:  TEXT_PROVIDERS.map(p =>  ({ name: p.name, ready: !p.key || !!cfg[p.key] })),
-      voice: VOICE_PROVIDERS.map(p => ({ name: p.name, ready: !p.key || !!cfg[p.key] })),
-      music: MUSIC_PROVIDERS.map(p => ({ name: p.name, ready: !p.key || !!cfg[p.key] }))
-    };
+    Object.assign(cfg, keys);
+    saveCfg(cfg);
+  },
+  getKeys() { return getCfg(); },
+  hasKey(name) { return !!(getCfg()[name]); },
+
+  // Returns list of which providers are available (for settings UI)
+  providerStatus() {
+    const cfg = getCfg();
+    return [
+      { name:'Pollinations Text', free:true,  active:true,          label:'No key needed ✅' },
+      { name:'Gemini Flash',      free:true,  active:!!cfg.gemini_key, label: cfg.gemini_key ? '🔑 Key set' : 'Optional — paste key' },
+      { name:'Groq Llama3',       free:true,  active:!!cfg.groq_key,   label: cfg.groq_key   ? '🔑 Key set' : 'Optional' },
+      { name:'Mistral',           free:true,  active:!!cfg.mistral_key, label: cfg.mistral_key? '🔑 Key set' : 'Optional' },
+      { name:'Pollinations Image',free:true,  active:true,          label:'No key needed ✅' },
+      { name:'Web Speech TTS',    free:true,  active:true,          label:'Built-in ✅' },
+      { name:'Web Audio Music',   free:true,  active:true,          label:'Built-in ✅' },
+    ];
   }
 };
 
-// Expose
-if (typeof module !== 'undefined') module.exports = AI;
-root.StudioAI = AI;
+if (typeof module !== 'undefined') module.exports = StudioAI;
+root.StudioAI = StudioAI;
 
 })(typeof window !== 'undefined' ? window : global);
