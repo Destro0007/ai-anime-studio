@@ -1,4 +1,4 @@
-/* AI Anime Studio V5.80 — Full Episode Export with Opening/Ending + Asset Vault
+/* AI Anime Studio V5.85 — Full Episode Export with Opening/Ending + Asset Vault
    Renders complete 30-min episode with:
    - Animated opening theme (30s) with title sequence
    - Episode title card (5s)
@@ -112,7 +112,7 @@ const EpisodeExport = {
       const sc  = scenes[i];
       const pct = 16 + Math.floor((i / totalScenes) * 68);
       onProgress && onProgress(pct, `Scene ${i+1}/${totalScenes}: ${sc.setting||''}`);
-      await EpisodeExport._renderScene(ctx, sc, charImages, episodeResult.cameraPlans?.[i]);
+      await EpisodeExport._renderScene(ctx, sc, charImages, episodeResult.cameraPlans?.[i], quick);
     }
 
     // 5. Next episode preview (10s)
@@ -245,9 +245,10 @@ const EpisodeExport = {
   },
 
   // ── SCENE RENDER ─────────────────────────────────────────────────────────
-  async _renderScene(ctx, scene, charImages, cameraPlan) {
+  async _renderScene(ctx, scene, charImages, cameraPlan, quickMode) {
     const fps = 24, W = 960, H = 540;
-    const dur = Math.min(scene.durationSeconds || 150, 300);
+    // quick mode: 4s per scene; full mode: cap at 300s (scene.durationSeconds defaults 30s)
+    const dur = quickMode ? 4 : Math.min(scene.durationSeconds || 30, 300);
     const frames = dur * fps;
 
     // Load background — vault first, then generate, then save
@@ -448,9 +449,18 @@ const EpisodeExport = {
 
   _frame(ms) { return new Promise(r=>setTimeout(r,ms)); },
   _loadImg(url) {
-    return new Promise((res,rej)=>{
-      const img=new Image(); img.crossOrigin='anonymous';
-      img.onload=()=>res(img); img.onerror=rej; img.src=url;
+    return new Promise((res, rej) => {
+      const img = new Image();
+      // crossOrigin only needed for external URLs — data: URIs don't need it
+      // and setting it on data: URIs causes silent load failures in some WebViews
+      if (url && !url.startsWith('data:')) img.crossOrigin = 'anonymous';
+      const timer = setTimeout(() => {
+        img.src = ''; // cancel load
+        rej(new Error('_loadImg timeout'));
+      }, 10000);
+      img.onload  = () => { clearTimeout(timer); res(img); };
+      img.onerror = (e) => { clearTimeout(timer); rej(e); };
+      img.src = url;
     });
   }
 };
