@@ -1,4 +1,4 @@
-/* AI Anime Studio V5.87 — Starter Pack
+/* AI Anime Studio V5.88 — Starter Pack
    Pre-trains the local vault with 3 example series.
    Runs entirely on the user's device — calls Pollinations from their internet.
    Zero server, zero API key, zero cost. */
@@ -89,33 +89,21 @@ async function fetchImageAsDataUrl(prompt, modelIndex) {
   }
 }
 
-// Smart retry: 5 attempts, exponential back-off, model rotation
-// On 402 (rate-limit): wait 6s then switch model
-// On timeout/network: wait 3s then retry same model
-async function fetchWithRetry(prompt, maxTries) {
-  maxTries = maxTries || 5;
-  let lastErr;
-  for (let i = 0; i < maxTries; i++) {
-    try {
-      const dataUrl = await fetchImageAsDataUrl(prompt, i);
-      return dataUrl;
-    } catch(e) {
-      lastErr = e;
-      const is402     = e.message.includes('402');
-      const isAbort   = e.name === 'AbortError' || e.message.includes('abort');
-      const isNetwork = !is402 && !isAbort;
-      // Back-off strategy:
-      //   attempt 0 fail → wait 4s (402: 8s)
-      //   attempt 1 fail → wait 6s (402: 12s)
-      //   attempt 2 fail → wait 9s (402: 18s)
-      //   attempt 3 fail → wait 13s (402: 26s)
-      const base  = is402 ? 8000 : 4000;
-      const delay = Math.min(base * Math.pow(1.5, i), 30000);
-      console.warn(`[StarterPack] attempt ${i+1} failed (${e.message}) — wait ${Math.round(delay/1000)}s`);
-      await sleep(delay);
-    }
+// Fetch one image — single attempt, no retry.
+// 402 rate-limit → caller skips this sprite immediately (background trainer fills it later)
+// Network/timeout → retry once after 4s with a different model
+async function fetchWithRetry(prompt) {
+  // First attempt
+  try {
+    return await fetchImageAsDataUrl(prompt, 0); // model: flux
+  } catch(e) {
+    // 402 = Pollinations rate-limit — skip immediately, don't stall the install
+    if (e.message.includes('402')) throw e;
+    // Network/abort — wait 4s then try turbo model once
+    console.warn('[StarterPack] retry with turbo:', e.message);
+    await sleep(4000);
+    return await fetchImageAsDataUrl(prompt, 1); // model: turbo
   }
-  throw lastErr; // all retries exhausted — caller logs a skip
 }
 
 const StarterPack = {
@@ -185,10 +173,12 @@ const StarterPack = {
               );
               tick(`✅ ${char.name} ${sp.id}`);
             } catch(e) {
-              log(`⚠ skip ${char.name} ${sp.id}: ${e.message}`);
+              // 402 = rate-limited — skip now, background trainer will fill this sprite later
+              const reason = e.message.includes('402') ? 'rate-limited (will fill later)' : e.message;
+              log(`⏭ ${char.name} ${sp.id}: ${reason}`);
               done++;
             }
-            await sleep(2000); // 2s between sprites — avoids 402
+            await sleep(2000); // 2s between sprites
           }
 
           await vault.saveCharacter(char.name, { name: char.name, desc: char.desc, sprites });
@@ -213,7 +203,8 @@ const StarterPack = {
             await vault.saveBackground(loc, { dataUrl, location: loc, series: series.id });
             tick(`✅ BG: ${loc.slice(0,30)}...`);
           } catch(e) {
-            log(`⚠ BG skip: ${e.message}`);
+            const reason = e.message.includes('402') ? 'rate-limited (will fill later)' : e.message;
+            log(`⏭ BG: ${reason}`);
             done++;
           }
           await sleep(2500); // 2.5s between backgrounds
