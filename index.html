@@ -399,7 +399,7 @@ html,body{background:#06040f;color:#fff;font-family:system-ui,-apple-system,sans
 
   <div class="splash-bottom">
     <button class="btn-primary" onclick="goTo('page-login')">Get Started →</button>
-    <button class="btn-secondary" onclick="skipLogin()">I already have an account</button>
+    <button class="btn-secondary" onclick="skipLogin()">Skip — Use Free AI →</button>
   </div>
 </div>
 
@@ -409,21 +409,41 @@ html,body{background:#06040f;color:#fff;font-family:system-ui,-apple-system,sans
 <div class="page" id="page-login">
   <div class="login-hero">
     <div class="login-avatar">🎌</div>
-    <div class="login-title">Sign In</div>
-    <div class="login-sub">Connect your accounts to unlock more AI power. The app works without signing in too.</div>
+    <div class="login-title">Add AI Power</div>
+    <div class="login-sub">Paste a free Gemini API key for faster AI. Or just tap Skip — the app works without it too.</div>
 
-    <div class="login-providers" id="loginProviders">
-      <!-- Rendered by JS -->
+    <div style="width:100%;background:#0f0d1a;border-radius:20px;border:2px solid #7c3aed33;padding:20px;margin-top:8px">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px">
+        <div style="width:44px;height:44px;border-radius:14px;background:#4285f422;display:flex;align-items:center;justify-content:center;font-size:24px;flex-shrink:0">
+          <svg width="26" height="26" viewBox="0 0 48 48"><path fill="#4285f4" d="M44.5 20H24v8.5h11.8C34.7 33.9 29.9 37 24 37c-7.2 0-13-5.8-13-13s5.8-13 13-13c3.1 0 5.9 1.1 8.1 2.9l6.4-6.4C34.6 4.1 29.6 2 24 2 11.8 2 2 11.8 2 24s9.8 22 22 22c11 0 21-8 21-22 0-1.3-.2-2.7-.5-4z"/><path fill="#34a853" d="M6.3 14.7l7 5.1C15.1 15.8 19.2 13 24 13c3.1 0 5.9 1.1 8.1 2.9l6.4-6.4C34.6 4.1 29.6 2 24 2 16.3 2 9.6 7.4 6.3 14.7z"/><path fill="#fbbc05" d="M24 46c5.8 0 10.8-1.9 14.8-5.2l-6.9-5.7C29.8 36.8 27 37.9 24 37.9c-5.9 0-10.9-3.9-12.7-9.3L4 34.4C7.4 41.3 15.1 46 24 46z"/><path fill="#ea4335" d="M44.5 20H24v8.5h11.8c-.9 2.9-2.9 5.3-5.5 6.9l6.9 5.7C41.4 37.3 45 31.1 45 24c0-1.3-.2-2.7-.5-4z"/></svg>
+        </div>
+        <div style="flex:1">
+          <div style="font-size:15px;font-weight:900;color:#f1f5f9">Gemini API Key</div>
+          <div style="font-size:11px;color:#475569;margin-top:1px">Free • 1,500 requests/day</div>
+        </div>
+        <a href="https://aistudio.google.com/apikey" target="_blank" style="font-size:11px;font-weight:800;color:#fbbf24;background:#fbbf2415;padding:5px 10px;border-radius:8px;text-decoration:none;border:1px solid #fbbf2430;white-space:nowrap">Get Key →</a>
+      </div>
+
+      <div style="font-size:11px;color:#475569;margin-bottom:12px;line-height:1.7;background:#ffffff05;padding:10px 12px;border-radius:10px">
+        1. Tap <strong style="color:#fbbf24">Get Key →</strong> above<br>
+        2. Sign in to Google AI Studio<br>
+        3. Click "Create API Key" → Copy it<br>
+        4. Paste below (starts with <code style="color:#a78bfa">AIza</code>)
+      </div>
+
+      <div style="display:flex;gap:8px">
+        <input id="loginGeminiKey" type="password" placeholder="AIza..."
+          style="flex:1;background:#06040f;color:#fff;border:2px solid #ffffff12;border-radius:12px;padding:12px 14px;font-size:14px;font-family:inherit"
+          onkeydown="if(event.key==='Enter')saveLoginKey()">
+        <button onclick="saveLoginKey()" style="background:linear-gradient(135deg,#7c3aed,#4f46e5);border:0;color:#fff;border-radius:12px;padding:12px 18px;font-size:14px;font-weight:900;cursor:pointer">Save</button>
+      </div>
+      <div id="loginKeyStatus" style="font-size:12px;color:#059669;margin-top:8px;min-height:16px"></div>
     </div>
   </div>
 
   <div class="login-bottom">
-    <div class="login-or"><span>OR</span></div>
-    <button class="btn-secondary" style="margin-top:12px" onclick="skipLogin()">Continue Without Signing In →</button>
-    <div class="login-terms">
-      By continuing you agree to our <a href="#">Terms</a> and <a href="#">Privacy Policy</a>.<br>
-      We never store your keys on any server. Everything stays on your phone.
-    </div>
+    <button class="btn-secondary" onclick="skipLogin()">Skip — Use Free AI Without Key →</button>
+    <div class="login-terms" style="margin-top:12px">Your key stays on your phone only. Never sent anywhere.</div>
   </div>
 </div>
 
@@ -780,48 +800,34 @@ function goTo(pageId) {
 // ══════════════════════════════════════════════════════════════════════════
 // LOGIN PAGE
 // ══════════════════════════════════════════════════════════════════════════
-function renderLoginProviders() {
-  const wrap = document.getElementById('loginProviders');
-  if (!wrap) return;
-
-  // Google OAuth card
-  const googleSession = window.OAuthLogin ? OAuthLogin.getSession('google') : null;
-  const isConnected = !!googleSession;
-
-  wrap.innerHTML = `
-    <div class="provider-card ${isConnected ? 'connected' : ''}" onclick="${isConnected ? 'disconnectGoogle()' : 'loginWithGoogle()'}">
-      <div class="provider-card-icon" style="background:#4285f422">
-        <svg width="24" height="24" viewBox="0 0 48 48"><path fill="#4285f4" d="M44.5 20H24v8.5h11.8C34.7 33.9 29.9 37 24 37c-7.2 0-13-5.8-13-13s5.8-13 13-13c3.1 0 5.9 1.1 8.1 2.9l6.4-6.4C34.6 4.1 29.6 2 24 2 11.8 2 2 11.8 2 24s9.8 22 22 22c11 0 21-8 21-22 0-1.3-.2-2.7-.5-4z"/><path fill="#34a853" d="M6.3 14.7l7 5.1C15.1 15.8 19.2 13 24 13c3.1 0 5.9 1.1 8.1 2.9l6.4-6.4C34.6 4.1 29.6 2 24 2 16.3 2 9.6 7.4 6.3 14.7z"/><path fill="#fbbc05" d="M24 46c5.8 0 10.8-1.9 14.8-5.2l-6.9-5.7C29.8 36.8 27 37.9 24 37.9c-5.9 0-10.9-3.9-12.7-9.3L4 34.4C7.4 41.3 15.1 46 24 46z"/><path fill="#ea4335" d="M44.5 20H24v8.5h11.8c-.9 2.9-2.9 5.3-5.5 6.9l6.9 5.7C41.4 37.3 45 31.1 45 24c0-1.3-.2-2.7-.5-4z"/></svg>
-      </div>
-      <div class="provider-card-info">
-        <div class="provider-card-name">${isConnected ? googleSession.email : 'Continue with Google'}</div>
-        <div class="provider-card-desc">${isConnected ? '✅ Gemini AI connected' : 'Unlocks Gemini Flash free tier (1,500/day)'}</div>
-      </div>
-      <div class="provider-card-badge ${isConnected ? 'connected' : ''}">${isConnected ? '✓ Connected' : 'Free'}</div>
-    </div>
-
-    ${isConnected ? '' : `
-    <div style="text-align:center;padding:8px;font-size:12px;color:#1e293b;line-height:1.6">
-      Chrome will open → pick your Google account → done!<br>No password ever typed here.
-    </div>`}
-  `;
-}
-
-function loginWithGoogle() {
-  if (!window.OAuthLogin) { toast('⚠ OAuth not ready, try again'); return; }
-  OAuthLogin.onSuccess = function({ email }) {
-    toast(`✅ Signed in as ${email}!`, 3000);
-    renderLoginProviders();
-  };
-  OAuthLogin.onError = function(msg) { toast('⚠ ' + msg, 4000); };
-  OAuthLogin.login('google').catch(e => toast('⚠ ' + e.message));
-}
-
-function disconnectGoogle() {
-  if (!window.OAuthLogin) return;
-  OAuthLogin.logout('google');
-  toast('Signed out of Google');
-  renderLoginProviders();
+function saveLoginKey() {
+  const inp = document.getElementById('loginGeminiKey');
+  const status = document.getElementById('loginKeyStatus');
+  if (!inp) return;
+  const key = inp.value.trim();
+  if (!key || !key.startsWith('AIza')) {
+    status.style.color = '#ef4444';
+    status.textContent = '⚠ Key should start with AIza...';
+    return;
+  }
+  // Save via KeyManager
+  if (window.KeyManager) {
+    KeyManager.addKey('gemini', key, 'My Gemini Key');
+    injectKeyProviders();
+  } else {
+    // Fallback: save directly
+    localStorage.setItem('aas_gemini_key', key);
+  }
+  status.style.color = '#059669';
+  status.textContent = '✅ Key saved! Gemini AI activated.';
+  inp.value = '';
+  _state.hasKey = true;
+  saveState();
+  setTimeout(() => {
+    _state.onboarded = true;
+    saveState();
+    goTo('page-setup-name');
+  }, 1200);
 }
 
 function skipLogin() {
@@ -829,15 +835,6 @@ function skipLogin() {
   saveState();
   goTo('page-setup-name');
 }
-
-// OAuth redirect from Chrome (called by Android bridge or popup)
-window.handleOAuthRedirect = function(url) {
-  if (window.OAuthLogin) {
-    // Let oauth-login.js handle it
-    const fn = window._oauthRedirectFn;
-    if (fn) fn(url);
-  }
-};
 
 // ══════════════════════════════════════════════════════════════════════════
 // SETUP WIZARD
