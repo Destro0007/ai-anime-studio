@@ -1,4 +1,4 @@
-/* AI Anime Studio V5.80 — Episode Engine
+/* AI Anime Studio V5.82 — Episode Engine
    Full zero-key episode generation pipeline:
    Script → Character Sheet (vault) → Scene BG (vault) → Voice → Music → Result
    Asset Vault: generate once, reuse forever across all episodes. */
