@@ -721,6 +721,13 @@ html,body{background:#06040f;color:#fff;font-family:system-ui,-apple-system,sans
       </div>
     </div>
 
+    <!-- Demo result banner (shown after auto-test completes) -->
+    <div id="demoBanner" style="display:none;background:linear-gradient(135deg,#1e1b4b,#0f172a);border:1px solid #7c3aed44;border-radius:16px;padding:14px 16px;margin-bottom:12px;cursor:pointer" onclick="playDemoResult()">
+      <div style="font-size:11px;font-weight:800;color:#a78bfa;text-transform:uppercase;letter-spacing:.08em;margin-bottom:4px">✅ Test Episode Ready</div>
+      <div id="demoBannerTitle" style="font-size:15px;font-weight:700;color:#fff"></div>
+      <div style="font-size:12px;color:#475569;margin-top:4px">Tap to watch animated playback ▶</div>
+    </div>
+
     <!-- Episode history -->
     <div class="section-label">Recent Episodes</div>
     <div id="episodeHistory">
@@ -843,15 +850,102 @@ function goTo(pageId) {
 // BOOT — decide which page to show first
 // ══════════════════════════════════════════════════════════════════════════
 (function boot() {
+  // Request notification permission on first boot
+  if ('Notification' in window && Notification.permission === 'default') {
+    Notification.requestPermission();
+  }
+
   // If user has used the app before, go straight to studio
   if (_state.onboarded) {
     setTimeout(() => goTo('page-studio'), 50);
     renderStudio();
     return;
   }
-  // Otherwise show splash (already active)
+
+  // ── FIRST LAUNCH: auto-build a demo episode in the background ──────────
+  // Show splash, then immediately kick off a silent background generation.
+  // When it finishes (or errors) we fire a notification.
   setTimeout(renderLoginProviders, 500);
+  setTimeout(runAutoTest, 1500);
 })();
+
+function sendNotification(title, body, icon) {
+  // Try Web Notifications first
+  if ('Notification' in window && Notification.permission === 'granted') {
+    try {
+      new Notification(title, { body, icon: icon || 'icon.svg', badge: 'icon.svg' });
+      return;
+    } catch {}
+  }
+  // Fallback: Android bridge postMessage
+  try {
+    if (window.Android?.postNotification) {
+      window.Android.postNotification(title, body);
+      return;
+    }
+  } catch {}
+  // Final fallback: in-app toast
+  toast(`${title}: ${body}`);
+}
+
+async function runAutoTest() {
+  // Wait for StudioAI module to load (up to 10s)
+  let tries = 50;
+  while (!window.StudioAI && tries-- > 0) {
+    await new Promise(r => setTimeout(r, 200));
+  }
+  if (!window.StudioAI) {
+    sendNotification('AI Anime Studio', '⚠ AI engine failed to load — tap to open app', 'icon.svg');
+    return;
+  }
+
+  // Build a minimal demo episode silently (doesn't change any page)
+  const demoConfig = {
+    showName: 'Demo Academy',
+    genre: 'action',
+    characters: [{ name: 'Hana', role: 'Hero', trait: 'Brave' }, { name: 'Ryo', role: 'Rival', trait: 'Calm' }],
+    hint: 'Two rivals face their first real battle',
+    episodeNumber: 1,
+  };
+
+  try {
+    const AI = window.StudioAI;
+    // Use quickGenerate if available, else directGenerate path
+    let result;
+    if (AI.quickGenerate) {
+      result = await AI.quickGenerate(demoConfig);
+    } else {
+      result = await AI.generateEpisode({
+        showName: demoConfig.showName,
+        genre: demoConfig.genre,
+        characters: demoConfig.characters,
+        hint: demoConfig.hint,
+        episodeNumber: 1,
+        previousEpisode: null,
+      });
+    }
+
+    if (result && result.title) {
+      sendNotification(
+        '✅ AI Anime Studio Ready!',
+        `Test episode "${result.title}" generated — tap to watch!`,
+        'icon.svg'
+      );
+      // Store the demo result so user can view it from studio
+      try { localStorage.setItem('aas_demo_result', JSON.stringify(result)); } catch {}
+      // Show demo banner in studio if visible
+      showDemoBanner(result.title);
+    } else {
+      sendNotification('AI Anime Studio', '⚠ Test run finished but got empty result', 'icon.svg');
+    }
+  } catch (err) {
+    sendNotification(
+      '⚠ AI Anime Studio — Error',
+      `Test failed: ${err?.message || String(err)}`,
+      'icon.svg'
+    );
+  }
+}
 
 // ══════════════════════════════════════════════════════════════════════════
 // LOGIN PAGE
@@ -1196,6 +1290,8 @@ function renderStudio() {
 
   // Episode history
   renderEpisodeHistory();
+  // Show demo banner if auto-test already finished
+  checkDemoBanner();
 }
 
 function saveEpisodeToHistory(result) {
@@ -1538,6 +1634,41 @@ function exitPlayer() {
   clearTimeout(_player.timer);
   speechSynthesis.cancel();
   goTo('page-result');
+}
+
+// ══════════════════════════════════════════════════════════════════════════
+// DEMO RESULT (auto-test)
+// ══════════════════════════════════════════════════════════════════════════
+function showDemoBanner(title) {
+  const banner = document.getElementById('demoBanner');
+  const titleEl = document.getElementById('demoBannerTitle');
+  if (banner && titleEl) {
+    titleEl.textContent = title;
+    banner.style.display = 'block';
+  }
+}
+
+function playDemoResult() {
+  try {
+    const raw = localStorage.getItem('aas_demo_result');
+    if (!raw) return;
+    const result = JSON.parse(raw);
+    if (result?.scenes?.length) {
+      showResult(result);
+    } else {
+      toast('⚠ Demo result not found');
+    }
+  } catch { toast('⚠ Could not load demo'); }
+}
+
+// Check on studio open if a demo result is waiting
+function checkDemoBanner() {
+  try {
+    const raw = localStorage.getItem('aas_demo_result');
+    if (!raw) return;
+    const result = JSON.parse(raw);
+    if (result?.title) showDemoBanner(result.title);
+  } catch {}
 }
 
 // ══════════════════════════════════════════════════════════════════════════
