@@ -47,7 +47,7 @@ window.CharacterSheet = (() => {
       const url   = `https://image.pollinations.ai/prompt/${enc}?width=512&height=768&seed=${seed}&nologo=true&model=${model}`;
       try {
         const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 50000);
+        const timer = setTimeout(() => controller.abort(), 90000); // 90s — mobile 5G can be slow
         const r = await fetch(url, { signal: controller.signal });
         clearTimeout(timer);
         if (!r.ok) {

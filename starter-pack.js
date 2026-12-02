@@ -1,4 +1,4 @@
-/* AI Anime Studio V5.82 — Starter Pack
+/* AI Anime Studio V5.86 — Starter Pack
    Pre-trains the local vault with 3 example series.
    Runs entirely on the user's device — calls Pollinations from their internet.
    Zero server, zero API key, zero cost. */
@@ -50,20 +50,12 @@ const STARTER_SERIES = [
   }
 ];
 
-const ANGLES = [
-  { id: 'angle_front',   prompt: 'front view, standing, full body' },
-  { id: 'angle_three_q', prompt: 'three-quarter angle view, full body' },
-  { id: 'angle_side',    prompt: 'side profile view, full body' },
-  { id: 'angle_back_q',  prompt: 'three-quarter back view, full body' },
-  { id: 'angle_back',    prompt: 'back view, full body' },
-];
-const EXPRESSIONS = [
-  { id: 'expr_neutral',    prompt: 'neutral calm expression, face close-up portrait' },
-  { id: 'expr_happy',      prompt: 'big happy smile expression, face close-up portrait' },
-  { id: 'expr_sad',        prompt: 'sad tearful expression, face close-up portrait' },
-  { id: 'expr_angry',      prompt: 'fierce angry expression, face close-up portrait' },
-  { id: 'expr_shocked',    prompt: 'wide-eyed shocked expression, face close-up portrait' },
-  { id: 'expr_determined', prompt: 'serious determined expression, face close-up portrait' },
+// ESSENTIAL sprites only — front view + neutral portrait.
+// Full 11-sprite sheets fill in silently via background training after episodes generate.
+// This keeps first install to ~14 fetches instead of 77 — much faster on mobile.
+const ESSENTIAL_SPRITES = [
+  { id: 'angle_front', prompt: 'front view, standing, full body, transparent background, full character visible head to toe' },
+  { id: 'expr_neutral', prompt: 'front facing, close-up portrait, neutral calm expression, expressive anime face' },
 ];
 
 function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
@@ -76,10 +68,10 @@ async function fetchImageAsDataUrl(prompt, attempt) {
   const full  = `90s anime art style, cel shading, vibrant colors, no text, no watermark, ${prompt}`;
   const enc   = encodeURIComponent(full);
   const seed  = Math.floor(Math.random() * 999999);
-  const url   = `https://image.pollinations.ai/prompt/${enc}?width=512&height=512&seed=${seed}&nologo=true&model=${model}`;
+  const url   = `https://image.pollinations.ai/prompt/${enc}?width=384&height=384&seed=${seed}&nologo=true&model=${model}`;
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 45000); // 45s timeout
+  const timer = setTimeout(() => controller.abort(), 90000); // 90s timeout — mobile can be slow
 
   try {
     const res = await fetch(url, { signal: controller.signal });
@@ -146,10 +138,11 @@ const StarterPack = {
       log('🎌 Starting Starter Pack install...');
 
       let done = 0;
-      // Total tasks: (chars × 11 sprites) + backgrounds
+      // Total tasks: (chars × 2 essential sprites) + backgrounds
+      // Full 11-sprite sheets fill in silently via background training later
       const totalChars = STARTER_SERIES.reduce((n, s) => n + s.characters.length, 0);
       const totalBGs   = STARTER_SERIES.reduce((n, s) => n + s.locations.length, 0);
-      const total      = totalChars * 11 + totalBGs;
+      const total      = totalChars * ESSENTIAL_SPRITES.length + totalBGs;
 
       function tick(msg) {
         done++;
@@ -160,47 +153,38 @@ const StarterPack = {
       for (const series of STARTER_SERIES) {
         log(`📺 ${series.title}...`);
 
-        // Characters
+        // Characters — generate essential sprites only (front + neutral)
         for (const char of series.characters) {
-          // Check vault — skip if already complete
+          // Check vault — skip if essentials already cached
           const cached = await vault.getCharacter(char.name);
-          const existing = cached?.sprites ? Object.keys(cached.sprites).length : 0;
-          if (existing >= 11) {
-            log(`♻️ ${char.name} already complete`);
-            done += 11;
+          const existing = cached?.sprites || {};
+          const hasEssentials = ESSENTIAL_SPRITES.every(s => existing[s.id]);
+          if (hasEssentials) {
+            log(`♻️ ${char.name} essentials already in vault`);
+            done += ESSENTIAL_SPRITES.length;
             onProgress && onProgress(Math.round(done / total * 100), `♻️ ${char.name} from vault`);
             continue;
           }
 
-          log(`🎨 ${char.name} — generating sprites...`);
-          const sprites = cached?.sprites ? { ...cached.sprites } : {};
+          log(`🎨 ${char.name} — generating essentials (${ESSENTIAL_SPRITES.length} sprites)...`);
+          const sprites = { ...existing };
 
-          for (const ang of ANGLES) {
-            if (sprites[ang.id]) { done++; continue; }
+          for (const sp of ESSENTIAL_SPRITES) {
+            if (sprites[sp.id]) { done++; continue; }
             try {
-              sprites[ang.id] = await fetchWithRetry(`${char.desc}, ${ang.prompt}`);
-              tick(`✅ ${char.name} ${ang.id}`);
+              sprites[sp.id] = await fetchWithRetry(
+                `90s anime art style, full body character illustration, cel shading, vibrant colors, no text, no watermark, character: ${char.name}, ${char.desc}, ${sp.prompt}`
+              );
+              tick(`✅ ${char.name} ${sp.id}`);
             } catch(e) {
-              log(`⚠ skip ${char.name} ${ang.id}: ${e.message}`);
-              done++;
-            }
-            await sleep(1200);
-          }
-
-          for (const exp of EXPRESSIONS) {
-            if (sprites[exp.id]) { done++; continue; }
-            try {
-              sprites[exp.id] = await fetchWithRetry(`${char.desc}, ${exp.prompt}`);
-              tick(`✅ ${char.name} ${exp.id}`);
-            } catch(e) {
-              log(`⚠ skip ${char.name} ${exp.id}: ${e.message}`);
+              log(`⚠ skip ${char.name} ${sp.id}: ${e.message}`);
               done++;
             }
             await sleep(1200);
           }
 
           await vault.saveCharacter(char.name, { name: char.name, desc: char.desc, sprites });
-          log(`💾 Saved: ${char.name} (${Object.values(sprites).filter(Boolean).length}/11 sprites)`);
+          log(`💾 Saved: ${char.name} (${Object.values(sprites).filter(Boolean).length} sprites — full sheet fills in background)`);
         }
 
         // Backgrounds
