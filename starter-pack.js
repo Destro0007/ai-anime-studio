@@ -61,7 +61,7 @@ const ESSENTIAL_SPRITES = [
 function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 
 // Pollinations models — rotated per attempt so 402 on one model tries another
-const POLL_MODELS = ['flux', 'turbo', 'flux-realism'];
+const POLL_MODELS = ['flux-anime', 'flux', 'turbo', 'flux-realism'];
 
 async function fetchImageAsDataUrl(prompt, modelIndex) {
   const model = POLL_MODELS[(modelIndex || 0) % POLL_MODELS.length];

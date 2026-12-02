@@ -1,12 +1,13 @@
-/* AI Anime Studio V5.90 — 100% Free AI Provider Chain
+/* AI Anime Studio V5.91 — 100% Free AI Provider Chain
    ZERO KEY NEEDED for full functionality.
    Every feature works out of the box — no signup, no login, no credit card.
 
-   Provider priority (V5.90):
-   TEXT  : Pollinations openai → Pollinations mistral (new) → Pollinations GET
-           → Gemini Flash (if key) → Groq Llama3 (if key) → Mistral (if key)
-   IMAGE : Pollinations flux → turbo → flux-realism (Retry-After header now respected)
-   VOICE : Web Speech API (built into Android)
+   Provider priority (V5.91):
+   TEXT  : Pollinations openai → Pollinations mistral → Pollinations GET
+           → OVHcloud Llama 70B (keyless, 2 RPM) → Kilo Gateway (keyless, 200/hr)
+           → AI Horde (community GPUs, anonymous) → Gemini Flash (key) → Groq (key)
+   IMAGE : Pollinations flux-anime → flux → turbo → flux-realism
+   VOICE : Pollinations TTS (13 natural voices, no key) + Web Speech fallback
    MUSIC : Web Audio API (synthesised in-browser, no server needed)
 */
 
@@ -147,7 +148,98 @@ const TEXT_PROVIDERS = [
   },
 
   // ══════════════════════════════════════════════════════════════════════════
-  // 3. GEMINI 2.0 FLASH — optional upgrade (user pastes key in settings)
+  // 4. OVHcloud Llama 70B — NO KEY, completely free, 2 RPM anonymous
+  //    High-quality Llama 3.3 70B model hosted by OVH cloud
+  // ══════════════════════════════════════════════════════════════════════════
+  {
+    name: 'OVHcloud (Llama 70B)',
+    key: null,
+    async generate(prompt, onProgress) {
+      if (onProgress) onProgress('🦙 OVHcloud Llama 70B (free)...');
+      const r = await fetchWithTimeout('https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: 'meta-llama-3_3-70b-instruct',
+          messages: [
+            { role: 'system', content: 'You are an anime story writer. Reply with valid JSON only, no markdown.' },
+            { role: 'user',   content: prompt }
+          ],
+          max_tokens: 1200,
+          temperature: 0.8
+        })
+      }, 90000);
+      if (!r.ok) throw new Error('OVHcloud ' + r.status);
+      const j = await r.json();
+      const text = j.choices?.[0]?.message?.content;
+      if (!text) throw new Error('OVHcloud empty');
+      return text;
+    }
+  },
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // 5. Kilo Gateway — NO KEY, 200 requests/hour free tier
+  //    Routes to best available free model automatically
+  // ══════════════════════════════════════════════════════════════════════════
+  {
+    name: 'Kilo Gateway',
+    key: null,
+    async generate(prompt, onProgress) {
+      if (onProgress) onProgress('🔮 Kilo Gateway (200/hr free)...');
+      const r = await fetchWithTimeout('https://ai-gateway.kilo.ai/api/v1/chat/completions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: 'Kilo-Auto-Free:free',
+          messages: [
+            { role: 'system', content: 'You are an anime story writer. Reply with valid JSON only, no markdown.' },
+            { role: 'user',   content: prompt }
+          ],
+          max_tokens: 1200
+        })
+      }, 90000);
+      if (!r.ok) throw new Error('Kilo ' + r.status);
+      const j = await r.json();
+      const text = j.choices?.[0]?.message?.content;
+      if (!text) throw new Error('Kilo empty');
+      return text;
+    }
+  },
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // 6. AI Horde — community GPU cluster, anonymous key "0000000000"
+  //    Completely free, powered by volunteer GPUs worldwide
+  // ══════════════════════════════════════════════════════════════════════════
+  {
+    name: 'AI Horde',
+    key: null,
+    async generate(prompt, onProgress) {
+      if (onProgress) onProgress('🌐 AI Horde (community GPUs)...');
+      const r = await fetchWithTimeout('https://oai.aihorde.net/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer 0000000000'
+        },
+        body: JSON.stringify({
+          model: 'koboldcpp/HF_SPACE_Timelocked_koboldcpp_timelocked',
+          messages: [
+            { role: 'system', content: 'You are an anime story writer. Reply with valid JSON only, no markdown.' },
+            { role: 'user',   content: prompt }
+          ],
+          max_tokens: 1000
+        })
+      }, 120000); // extra time for community GPU queue
+      if (!r.ok) throw new Error('AIHorde ' + r.status);
+      const j = await r.json();
+      const text = j.choices?.[0]?.message?.content;
+      if (!text) throw new Error('AIHorde empty');
+      return text;
+    }
+  },
+
+  // ══════════════════════════════════════════════════════════════════════════
+  // 7. GEMINI 2.0 FLASH — optional upgrade (user pastes key in settings)
   // ══════════════════════════════════════════════════════════════════════════
   {
     name: 'Gemini 2.0 Flash',
@@ -229,7 +321,10 @@ const IMAGE_PROVIDERS = [
       // Anime-style prefix makes output look great
       const animePrompt = `anime style, cel shading, vibrant colors, ${prompt}, high quality illustration`;
       const seed = Math.floor(Math.random() * 99999);
-      return `https://image.pollinations.ai/prompt/${encodeURIComponent(animePrompt)}?width=512&height=512&nologo=true&seed=${seed}&model=flux`;
+      // flux-anime model gives much better anime-specific results
+      const ANIME_MODELS = ['flux-anime','flux','turbo','flux-realism'];
+      const model = ANIME_MODELS[Math.floor(Math.random() * 2)]; // prefer flux-anime or flux
+      return `https://image.pollinations.ai/prompt/${encodeURIComponent(animePrompt)}?width=512&height=512&nologo=true&seed=${seed}&model=${model}`;
     }
   },
 
@@ -255,9 +350,38 @@ const IMAGE_PROVIDERS = [
   }
 ];
 
+// ─── POLLINATIONS TTS — 13 natural AI voices, NO KEY, NO LOGIN ───────────────
+// Returns a URL that plays as audio/mpeg — works as <audio src> directly
+// Voice options: alloy, echo, fable, nova, onyx, shimmer, plus more
+const TTS_VOICES = ['nova','alloy','echo','fable','onyx','shimmer','coral','verse','ballad','ash','sage','amuch','dan'];
+
+function getTTSUrl(text, voice) {
+  voice = voice || 'nova';
+  const short = text.slice(0, 300);
+  return `https://text.pollinations.ai/${encodeURIComponent(short)}?model=openai-audio&voice=${voice}`;
+}
+
+async function playTTS(text, voice) {
+  return new Promise((resolve, reject) => {
+    const url = getTTSUrl(text, voice);
+    const audio = new Audio(url);
+    audio.onended = resolve;
+    audio.onerror = () => reject(new Error('TTS failed'));
+    audio.play().catch(reject);
+  });
+}
+
 // ─── VOICE / TTS ──────────────────────────────────────────────────────────────
-// Web Speech API — built into every Android WebView, completely free
+// Pollinations TTS first (13 AI voices), Web Speech fallback
 const VOICE_PROVIDERS = [
+  {
+    name: 'Pollinations TTS',
+    key: null,
+    async speak(text, options = {}) {
+      const voice = options.voice || 'nova';
+      return playTTS(text, voice);
+    }
+  },
   {
     name: 'Web Speech (built-in)',
     key: null,
@@ -408,17 +532,24 @@ const StudioAI = {
   getKeys() { return getCfg(); },
   hasKey(name) { return !!(getCfg()[name]); },
 
+  // Pollinations TTS URL helper (for per-character voices)
+  getTTSUrl,
+  TTS_VOICES,
+
   // Returns list of which providers are available (for settings UI)
   providerStatus() {
     const cfg = getCfg();
     return [
-      { name:'Pollinations Text', free:true,  active:true,          label:'No key needed ✅' },
-      { name:'Gemini Flash',      free:true,  active:!!cfg.gemini_key, label: cfg.gemini_key ? '🔑 Key set' : 'Optional — paste key' },
-      { name:'Groq Llama3',       free:true,  active:!!cfg.groq_key,   label: cfg.groq_key   ? '🔑 Key set' : 'Optional' },
-      { name:'Mistral',           free:true,  active:!!cfg.mistral_key, label: cfg.mistral_key? '🔑 Key set' : 'Optional' },
-      { name:'Pollinations Image',free:true,  active:true,          label:'No key needed ✅' },
-      { name:'Web Speech TTS',    free:true,  active:true,          label:'Built-in ✅' },
-      { name:'Web Audio Music',   free:true,  active:true,          label:'Built-in ✅' },
+      { name:'Pollinations Text',   free:true, active:true,              label:'No key needed ✅' },
+      { name:'OVHcloud Llama 70B',  free:true, active:true,              label:'No key needed ✅' },
+      { name:'Kilo Gateway',        free:true, active:true,              label:'200 req/hr free ✅' },
+      { name:'AI Horde',            free:true, active:true,              label:'Community GPUs ✅' },
+      { name:'Gemini Flash',        free:true, active:!!cfg.gemini_key,  label: cfg.gemini_key ? '🔑 Key set' : 'Optional — paste key' },
+      { name:'Groq Llama3',         free:true, active:!!cfg.groq_key,    label: cfg.groq_key   ? '🔑 Key set' : 'Optional' },
+      { name:'Mistral',             free:true, active:!!cfg.mistral_key, label: cfg.mistral_key? '🔑 Key set' : 'Optional' },
+      { name:'Pollinations Image',  free:true, active:true,              label:'flux-anime model ✅' },
+      { name:'Pollinations TTS',    free:true, active:true,              label:'13 AI voices ✅' },
+      { name:'Web Audio Music',     free:true, active:true,              label:'Built-in ✅' },
     ];
   }
 };
